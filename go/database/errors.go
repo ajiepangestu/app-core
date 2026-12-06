@@ -9,6 +9,28 @@ import (
 	"github.com/ajiepangestu/app-core/go/problem"
 )
 
+// WrapError maps common GORM/PostgreSQL errors into RFC 9457 Problem Details errors.
+func WrapError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return problem.NotFound("The requested record was not found.")
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			return problem.Conflict("The record already exists or duplicate key violation occurred.")
+		case "23503":
+			return problem.Conflict("The record cannot be deleted or modified because it is referenced by other records.")
+		case "23502", "23514", "22P02":
+			return problem.Wrap("database.constraint_violation", "The record violates database format constraints.", err)
+		}
+	}
+	return problem.Internal(operation, err)
+}
+
 func MapError(operation string, err error, notFoundCode, notFoundDetail string) error {
 	if err == nil {
 		return nil

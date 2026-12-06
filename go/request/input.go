@@ -10,6 +10,11 @@ import (
 	"github.com/ajiepangestu/app-core/go/problem"
 )
 
+// Body parses and validates the request body using Fiber's configured binder and validator.
+func Body(c fiber.Ctx, destination any) error {
+	return c.Bind().Body(destination)
+}
+
 // ParamID parses a required positive uint ID from a route parameter.
 func ParamID(c fiber.Ctx, name string) (uint, error) {
 	return positiveUint(c.Params(name), "path parameter "+name)

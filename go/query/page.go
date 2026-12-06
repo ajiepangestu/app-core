@@ -12,6 +12,54 @@ const (
 	MaxPageSize     = 100
 )
 
+type Pagination struct {
+	PageNumber int
+	PageLimit  int
+}
+
+func (p Pagination) Offset() int {
+	return Offset(p.PageNumber, p.PageLimit)
+}
+
+func (p Pagination) Limit() int {
+	if p.PageLimit <= 0 {
+		return DefaultPageSize
+	}
+	if p.PageLimit > MaxPageSize {
+		return MaxPageSize
+	}
+	return p.PageLimit
+}
+
+func FromFiber(c fiber.Ctx) Pagination {
+	page, limit := ParsePagination(c)
+	return Pagination{
+		PageNumber: page,
+		PageLimit:  limit,
+	}
+}
+
+type PageResponse[T any] struct {
+	Data []T      `json:"data"`
+	Meta ListMeta `json:"meta"`
+}
+
+func NewPageResponse[T any](items []T, hasMore bool, p Pagination) PageResponse[T] {
+	if items == nil {
+		items = []T{}
+	}
+	return PageResponse[T]{
+		Data: items,
+		Meta: ListMeta{
+			Pagination: ListMetaPagination{
+				Limit:      p.Limit(),
+				PageNumber: p.PageNumber,
+				HasMore:    hasMore,
+			},
+		},
+	}
+}
+
 type ListMetaPagination struct {
 	Limit      int  `json:"limit" example:"20"`
 	PageNumber int  `json:"page_number" example:"1"`
