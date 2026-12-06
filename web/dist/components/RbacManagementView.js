@@ -1,6 +1,7 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { LoadingOverlay } from './LoadingOverlay.js';
 function formatIdentifier(value) {
     return value
         .split('_')
@@ -25,6 +26,15 @@ const DEFAULT_CRUD_LABELS = {
     delete: 'Hapus',
 };
 export function RbacManagementView({ snapshot, isLoading = false, roleLabels = {}, moduleLabels = {}, actionLabels = {}, actionDescriptions = {}, scopeLabels = {}, scopeDescriptions = {}, onTogglePermission, onToggleModule, onToggleScope, }) {
+    const [showOverlay, setShowOverlay] = useState(false);
+    useEffect(() => {
+        if (!isLoading) {
+            setShowOverlay(false);
+            return;
+        }
+        const timer = setTimeout(() => setShowOverlay(true), 150);
+        return () => clearTimeout(timer);
+    }, [isLoading]);
     const [selectedRoleName, setSelectedRoleName] = useState('');
     const [roleSearch, setRoleSearch] = useState('');
     const [moduleSearch, setModuleSearch] = useState('');
@@ -67,7 +77,7 @@ export function RbacManagementView({ snapshot, isLoading = false, roleLabels = {
         });
     }, [actionLabels, moduleLabels, moduleSearch, modules, scopeLabels]);
     if (isLoading) {
-        return (_jsxs("div", { className: "rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900", children: [_jsx("div", { className: "h-5 w-48 animate-pulse rounded bg-gray-200 dark:bg-gray-800" }), _jsx("div", { className: "mt-3 h-48 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800/60" })] }));
+        return (_jsx("div", { className: "relative min-h-[240px] rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900", children: showOverlay && (_jsx(LoadingOverlay, { className: "absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-white/50 backdrop-blur-[1px] dark:bg-gray-950/50" })) }));
     }
     if (!snapshot) {
         return (_jsx("div", { className: "rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400", children: "Data kebijakan RBAC belum tersedia." }));

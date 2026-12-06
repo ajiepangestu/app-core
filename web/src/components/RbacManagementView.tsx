@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { LoadingOverlay } from './LoadingOverlay.js'
 
 export interface RbacRoleSnapshot {
   name: string
@@ -98,6 +99,16 @@ export function RbacManagementView({
   onToggleModule,
   onToggleScope,
 }: RbacManagementViewProps) {
+  const [showOverlay, setShowOverlay] = useState(false)
+
+  useEffect(() => {
+    if (!isLoading) {
+      setShowOverlay(false)
+      return
+    }
+    const timer = setTimeout(() => setShowOverlay(true), 150)
+    return () => clearTimeout(timer)
+  }, [isLoading])
   const [selectedRoleName, setSelectedRoleName] = useState<string>('')
   const [roleSearch, setRoleSearch] = useState('')
   const [moduleSearch, setModuleSearch] = useState('')
@@ -145,9 +156,10 @@ export function RbacManagementView({
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-        <div className="h-5 w-48 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
-        <div className="mt-3 h-48 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800/60" />
+      <div className="relative min-h-[240px] rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+        {showOverlay && (
+          <LoadingOverlay className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-white/50 backdrop-blur-[1px] dark:bg-gray-950/50" />
+        )}
       </div>
     )
   }
