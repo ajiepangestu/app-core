@@ -77,6 +77,14 @@ function TriStateCheckbox({
   )
 }
 
+const CRUD_ACTIONS = ['view', 'create', 'edit', 'delete'] as const
+const DEFAULT_CRUD_LABELS: Record<string, string> = {
+  view: 'Lihat',
+  create: 'Tambah',
+  edit: 'Ubah',
+  delete: 'Hapus',
+}
+
 export function RbacManagementView({
   snapshot,
   isLoading = false,
@@ -93,7 +101,6 @@ export function RbacManagementView({
   const [selectedRoleName, setSelectedRoleName] = useState<string>('')
   const [roleSearch, setRoleSearch] = useState('')
   const [moduleSearch, setModuleSearch] = useState('')
-  const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({})
 
   const roles = useMemo(() => snapshot?.roles ?? [], [snapshot])
   const modules = useMemo(() => snapshot?.modules ?? [], [snapshot])
@@ -124,16 +131,17 @@ export function RbacManagementView({
     return modules.filter((mod) => {
       const modLabel = (moduleLabels[mod.name] ?? formatIdentifier(mod.name)).toLowerCase()
       if (mod.name.toLowerCase().includes(query) || modLabel.includes(query)) return true
-      return mod.actions.some((act) => {
+      const hasActionMatch = mod.actions.some((act) => {
         const actLabel = (actionLabels[act] ?? formatIdentifier(act)).toLowerCase()
         return act.toLowerCase().includes(query) || actLabel.includes(query)
       })
+      if (hasActionMatch) return true
+      return (mod.scopes ?? []).some((scope) => {
+        const sLabel = (scopeLabels[scope] ?? formatIdentifier(scope)).toLowerCase()
+        return scope.toLowerCase().includes(query) || sLabel.includes(query)
+      })
     })
-  }, [actionLabels, moduleLabels, moduleSearch, modules])
-
-  const toggleModuleCollapse = (modName: string) => {
-    setCollapsedModules((prev) => ({ ...prev, [modName]: !prev[modName] }))
-  }
+  }, [actionLabels, moduleLabels, moduleSearch, modules, scopeLabels])
 
   if (isLoading) {
     return (
@@ -200,134 +208,150 @@ export function RbacManagementView({
             </div>
           </div>
 
-          <div className="space-y-2 lg:col-span-8 xl:col-span-9">
-            <div className="rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="lg:col-span-8 xl:col-span-9">
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex flex-col gap-2 border-b border-gray-100 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
                 <div>
                   <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
                     {roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name)}
                   </h2>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {countRolePermissions(activeRole)} dari {totalActionsCount} aksi diizinkan
+                    {countRolePermissions(activeRole)} dari {totalActionsCount} izin aktif
                   </p>
                 </div>
                 <input
                   type="text"
                   value={moduleSearch}
                   onChange={(e) => setModuleSearch(e.target.value)}
-                  placeholder="Cari modul atau aksi..."
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-56 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  placeholder="Cari modul..."
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-52 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
-              {filteredModules.map((mod) => {
-                const roleActions = activeRole.permissions[mod.name] ?? []
-                const roleScopes = activeRole.scopes?.[mod.name] ?? []
-                const modScopes = mod.scopes ?? []
-                const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length
-                const allSelected = mod.actions.length > 0 && activeCount === mod.actions.length
-                const someSelected = activeCount > 0 && activeCount < mod.actions.length
-                const isCollapsed = Boolean(collapsedModules[mod.name])
-                const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name)
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-100 bg-gray-50/70 text-[11px] font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-400">
+                      <th className="px-3 py-2 font-medium">Modul</th>
+                      {CRUD_ACTIONS.map((crud) => (
+                        <th key={crud} className="w-16 px-2 py-2 text-center font-medium">
+                          {actionLabels[crud] ?? DEFAULT_CRUD_LABELS[crud]}
+                        </th>
+                      ))}
+                      <th className="px-3 py-2 font-medium">Izin Khusus &amp; RLS</th>
+                      <th className="w-14 px-2 py-2 text-center font-medium">Semua</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                    {filteredModules.map((mod) => {
+                      const roleActions = activeRole.permissions[mod.name] ?? []
+                      const roleScopes = activeRole.scopes?.[mod.name] ?? []
+                      const modScopes = mod.scopes ?? []
+                      const extraActions = mod.actions.filter(
+                        (a) => !(CRUD_ACTIONS as readonly string[]).includes(a),
+                      )
+                      const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length
+                      const allSelected = mod.actions.length > 0 && activeCount === mod.actions.length
+                      const someSelected = activeCount > 0 && activeCount < mod.actions.length
+                      const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name)
 
-                return (
-                  <div
-                    key={mod.name}
-                    className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
-                  >
-                    <div className="flex items-center justify-between px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-800/60">
-                      <button
-                        type="button"
-                        onClick={() => toggleModuleCollapse(mod.name)}
-                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                      >
-                        <span className="text-[10px] text-gray-400">{isCollapsed ? '▶' : '▼'}</span>
-                        <span className="truncate text-xs font-semibold text-gray-900 dark:text-white">{modLabel}</span>
-                      </button>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                          {activeCount}/{mod.actions.length}
-                        </span>
-                        <TriStateCheckbox
-                          ariaLabel={`Pilih semua aksi di modul ${modLabel}`}
-                          checked={allSelected}
-                          indeterminate={someSelected}
-                          disabled={!onToggleModule}
-                          onChange={(next) => onToggleModule?.(activeRole.name, mod.name, mod.actions, next)}
-                        />
-                      </div>
-                    </div>
-
-                    {!isCollapsed && (
-                      <div className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-                        {mod.actions.map((act) => {
-                          const allowed = roleActions.includes(act)
-                          const actLabel = actionLabels[act] ?? formatIdentifier(act)
-                          const desc = actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act]
-                          return (
-                            <label
-                              key={act}
-                              className={`flex items-center justify-between px-3 py-1.5 ${
-                                isEditable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''
-                              }`}
-                            >
-                              <div className="min-w-0 pr-2">
-                                <div className="truncate text-xs font-medium text-gray-800 dark:text-gray-200">
-                                  {actLabel}
-                                </div>
-                                {desc && <div className="text-[11px] text-gray-500 dark:text-gray-400">{desc}</div>}
-                              </div>
-                              <TriStateCheckbox
-                                ariaLabel={`${modLabel} - ${actLabel}`}
-                                checked={allowed}
-                                disabled={!isEditable}
-                                onChange={(next) => onTogglePermission?.(activeRole.name, mod.name, act, next)}
-                              />
-                            </label>
-                          )
-                        })}
-                        {modScopes.length > 0 && (
-                          <>
-                            <div className="bg-gray-50/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">
-                              Batasan Data (RLS)
-                            </div>
-                            {modScopes.map((scope) => {
-                              const enabled = roleScopes.includes(scope)
-                              const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope)
-                              const scopeDesc = scopeDescriptions[`${mod.name}.${scope}`] ?? scopeDescriptions[scope]
+                      return (
+                        <tr key={mod.name} className="hover:bg-gray-50/60 dark:hover:bg-gray-800/30">
+                          <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">{modLabel}</td>
+                          {CRUD_ACTIONS.map((crud) => {
+                            const supported = mod.actions.includes(crud)
+                            if (!supported) {
                               return (
-                                <label
-                                  key={scope}
-                                  className={`flex items-center justify-between px-3 py-1.5 ${
-                                    onToggleScope ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''
-                                  }`}
-                                >
-                                  <div className="min-w-0 pr-2">
-                                    <div className="truncate text-xs font-medium text-gray-800 dark:text-gray-200">
-                                      {scopeLabel}
-                                    </div>
-                                    {scopeDesc && (
-                                      <div className="text-[11px] text-gray-500 dark:text-gray-400">{scopeDesc}</div>
-                                    )}
-                                  </div>
-                                  <TriStateCheckbox
-                                    ariaLabel={`${modLabel} - ${scopeLabel}`}
-                                    checked={enabled}
-                                    disabled={!onToggleScope}
-                                    onChange={(next) => onToggleScope?.(activeRole.name, mod.name, scope, next)}
-                                  />
-                                </label>
+                                <td key={crud} className="px-2 py-2 text-center text-gray-300 dark:text-gray-700">
+                                  —
+                                </td>
                               )
-                            })}
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
+                            }
+                            const allowed = roleActions.includes(crud)
+                            const crudLabel = actionLabels[crud] ?? DEFAULT_CRUD_LABELS[crud]
+                            return (
+                              <td key={crud} className="px-2 py-2 text-center">
+                                <div className="inline-flex items-center justify-center">
+                                  <TriStateCheckbox
+                                    ariaLabel={`${modLabel} - ${crudLabel}`}
+                                    checked={allowed}
+                                    disabled={!isEditable}
+                                    onChange={(next) => onTogglePermission?.(activeRole.name, mod.name, crud, next)}
+                                  />
+                                </div>
+                              </td>
+                            )
+                          })}
+                          <td className="px-3 py-2">
+                            {extraActions.length === 0 && modScopes.length === 0 ? (
+                              <span className="text-gray-300 dark:text-gray-700">—</span>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                {extraActions.map((act) => {
+                                  const allowed = roleActions.includes(act)
+                                  const actLabel = actionLabels[act] ?? formatIdentifier(act)
+                                  const desc = actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act]
+                                  return (
+                                    <label
+                                      key={act}
+                                      title={desc}
+                                      className={`inline-flex items-center gap-1.5 text-[11px] text-gray-700 dark:text-gray-300 ${
+                                        isEditable ? 'cursor-pointer' : ''
+                                      }`}
+                                    >
+                                      <TriStateCheckbox
+                                        ariaLabel={`${modLabel} - ${actLabel}`}
+                                        checked={allowed}
+                                        disabled={!isEditable}
+                                        onChange={(next) => onTogglePermission?.(activeRole.name, mod.name, act, next)}
+                                      />
+                                      <span>{actLabel}</span>
+                                    </label>
+                                  )
+                                })}
+                                {modScopes.map((scope) => {
+                                  const enabled = roleScopes.includes(scope)
+                                  const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope)
+                                  const scopeDesc =
+                                    scopeDescriptions[`${mod.name}.${scope}`] ?? scopeDescriptions[scope]
+                                  return (
+                                    <label
+                                      key={scope}
+                                      title={scopeDesc}
+                                      className={`inline-flex items-center gap-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 ${
+                                        onToggleScope ? 'cursor-pointer' : ''
+                                      }`}
+                                    >
+                                      <TriStateCheckbox
+                                        ariaLabel={`${modLabel} - RLS ${scopeLabel}`}
+                                        checked={enabled}
+                                        disabled={!onToggleScope}
+                                        onChange={(next) => onToggleScope?.(activeRole.name, mod.name, scope, next)}
+                                      />
+                                      <span>RLS: {scopeLabel}</span>
+                                    </label>
+                                  )
+                                })}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-2 text-center">
+                            <div className="inline-flex items-center justify-center">
+                              <TriStateCheckbox
+                                ariaLabel={`Pilih semua aksi di modul ${modLabel}`}
+                                checked={allSelected}
+                                indeterminate={someSelected}
+                                disabled={!onToggleModule}
+                                onChange={(next) => onToggleModule?.(activeRole.name, mod.name, mod.actions, next)}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 'use client';
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useMemo, useState } from 'react';
 function formatIdentifier(value) {
     return value
@@ -17,11 +17,17 @@ function TriStateCheckbox({ checked, indeterminate = false, disabled, ariaLabel,
                 el.indeterminate = indeterminate;
         }, onChange: (e) => onChange?.(e.target.checked), className: "h-4 w-4 shrink-0 rounded border-gray-300 text-brand-500 accent-brand-500 focus:ring-brand-500 disabled:cursor-default disabled:opacity-90 dark:border-gray-600 dark:bg-gray-800" }));
 }
+const CRUD_ACTIONS = ['view', 'create', 'edit', 'delete'];
+const DEFAULT_CRUD_LABELS = {
+    view: 'Lihat',
+    create: 'Tambah',
+    edit: 'Ubah',
+    delete: 'Hapus',
+};
 export function RbacManagementView({ snapshot, isLoading = false, roleLabels = {}, moduleLabels = {}, actionLabels = {}, actionDescriptions = {}, scopeLabels = {}, scopeDescriptions = {}, onTogglePermission, onToggleModule, onToggleScope, }) {
     const [selectedRoleName, setSelectedRoleName] = useState('');
     const [roleSearch, setRoleSearch] = useState('');
     const [moduleSearch, setModuleSearch] = useState('');
-    const [collapsedModules, setCollapsedModules] = useState({});
     const roles = useMemo(() => snapshot?.roles ?? [], [snapshot]);
     const modules = useMemo(() => snapshot?.modules ?? [], [snapshot]);
     const isEditable = Boolean(onTogglePermission);
@@ -48,15 +54,18 @@ export function RbacManagementView({ snapshot, isLoading = false, roleLabels = {
             const modLabel = (moduleLabels[mod.name] ?? formatIdentifier(mod.name)).toLowerCase();
             if (mod.name.toLowerCase().includes(query) || modLabel.includes(query))
                 return true;
-            return mod.actions.some((act) => {
+            const hasActionMatch = mod.actions.some((act) => {
                 const actLabel = (actionLabels[act] ?? formatIdentifier(act)).toLowerCase();
                 return act.toLowerCase().includes(query) || actLabel.includes(query);
             });
+            if (hasActionMatch)
+                return true;
+            return (mod.scopes ?? []).some((scope) => {
+                const sLabel = (scopeLabels[scope] ?? formatIdentifier(scope)).toLowerCase();
+                return scope.toLowerCase().includes(query) || sLabel.includes(query);
+            });
         });
-    }, [actionLabels, moduleLabels, moduleSearch, modules]);
-    const toggleModuleCollapse = (modName) => {
-        setCollapsedModules((prev) => ({ ...prev, [modName]: !prev[modName] }));
-    };
+    }, [actionLabels, moduleLabels, moduleSearch, modules, scopeLabels]);
     if (isLoading) {
         return (_jsxs("div", { className: "rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900", children: [_jsx("div", { className: "h-5 w-48 animate-pulse rounded bg-gray-200 dark:bg-gray-800" }), _jsx("div", { className: "mt-3 h-48 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800/60" })] }));
     }
@@ -70,26 +79,34 @@ export function RbacManagementView({ snapshot, isLoading = false, roleLabels = {
                                     return (_jsxs("button", { type: "button", onClick: () => setSelectedRoleName(role.name), className: `flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${isSelected
                                             ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30'
                                             : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/70'}`, children: [_jsx("div", { className: "truncate pr-2", children: _jsx("span", { className: "font-medium", children: label }) }), _jsxs("span", { className: "shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700", children: [permCount, "/", totalActionsCount] })] }, role.name));
-                                }) })] }) }), _jsxs("div", { className: "space-y-2 lg:col-span-8 xl:col-span-9", children: [_jsx("div", { className: "rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 dark:border-gray-800 dark:bg-gray-900", children: _jsxs("div", { className: "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between", children: [_jsxs("div", { children: [_jsx("h2", { className: "text-sm font-semibold text-gray-900 dark:text-white", children: roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name) }), _jsxs("p", { className: "text-[11px] text-gray-500 dark:text-gray-400", children: [countRolePermissions(activeRole), " dari ", totalActionsCount, " aksi diizinkan"] })] }), _jsx("input", { type: "text", value: moduleSearch, onChange: (e) => setModuleSearch(e.target.value), placeholder: "Cari modul atau aksi...", className: "w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-56 dark:border-gray-700 dark:bg-gray-800 dark:text-white" })] }) }), _jsx("div", { className: "grid grid-cols-1 gap-2 xl:grid-cols-2", children: filteredModules.map((mod) => {
-                                const roleActions = activeRole.permissions[mod.name] ?? [];
-                                const roleScopes = activeRole.scopes?.[mod.name] ?? [];
-                                const modScopes = mod.scopes ?? [];
-                                const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length;
-                                const allSelected = mod.actions.length > 0 && activeCount === mod.actions.length;
-                                const someSelected = activeCount > 0 && activeCount < mod.actions.length;
-                                const isCollapsed = Boolean(collapsedModules[mod.name]);
-                                const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name);
-                                return (_jsxs("div", { className: "overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900", children: [_jsxs("div", { className: "flex items-center justify-between px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-800/60", children: [_jsxs("button", { type: "button", onClick: () => toggleModuleCollapse(mod.name), className: "flex min-w-0 flex-1 items-center gap-1.5 text-left", children: [_jsx("span", { className: "text-[10px] text-gray-400", children: isCollapsed ? '▶' : '▼' }), _jsx("span", { className: "truncate text-xs font-semibold text-gray-900 dark:text-white", children: modLabel })] }), _jsxs("div", { className: "flex items-center gap-2", children: [_jsxs("span", { className: "rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300", children: [activeCount, "/", mod.actions.length] }), _jsx(TriStateCheckbox, { ariaLabel: `Pilih semua aksi di modul ${modLabel}`, checked: allSelected, indeterminate: someSelected, disabled: !onToggleModule, onChange: (next) => onToggleModule?.(activeRole.name, mod.name, mod.actions, next) })] })] }), !isCollapsed && (_jsxs("div", { className: "divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-800 dark:border-gray-800", children: [mod.actions.map((act) => {
-                                                    const allowed = roleActions.includes(act);
-                                                    const actLabel = actionLabels[act] ?? formatIdentifier(act);
-                                                    const desc = actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act];
-                                                    return (_jsxs("label", { className: `flex items-center justify-between px-3 py-1.5 ${isEditable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''}`, children: [_jsxs("div", { className: "min-w-0 pr-2", children: [_jsx("div", { className: "truncate text-xs font-medium text-gray-800 dark:text-gray-200", children: actLabel }), desc && _jsx("div", { className: "text-[11px] text-gray-500 dark:text-gray-400", children: desc })] }), _jsx(TriStateCheckbox, { ariaLabel: `${modLabel} - ${actLabel}`, checked: allowed, disabled: !isEditable, onChange: (next) => onTogglePermission?.(activeRole.name, mod.name, act, next) })] }, act));
-                                                }), modScopes.length > 0 && (_jsxs(_Fragment, { children: [_jsx("div", { className: "bg-gray-50/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-gray-800/50 dark:text-gray-400", children: "Batasan Data (RLS)" }), modScopes.map((scope) => {
-                                                            const enabled = roleScopes.includes(scope);
-                                                            const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope);
-                                                            const scopeDesc = scopeDescriptions[`${mod.name}.${scope}`] ?? scopeDescriptions[scope];
-                                                            return (_jsxs("label", { className: `flex items-center justify-between px-3 py-1.5 ${onToggleScope ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''}`, children: [_jsxs("div", { className: "min-w-0 pr-2", children: [_jsx("div", { className: "truncate text-xs font-medium text-gray-800 dark:text-gray-200", children: scopeLabel }), scopeDesc && (_jsx("div", { className: "text-[11px] text-gray-500 dark:text-gray-400", children: scopeDesc }))] }), _jsx(TriStateCheckbox, { ariaLabel: `${modLabel} - ${scopeLabel}`, checked: enabled, disabled: !onToggleScope, onChange: (next) => onToggleScope?.(activeRole.name, mod.name, scope, next) })] }, scope));
-                                                        })] }))] }))] }, mod.name));
-                            }) })] })] })) }));
+                                }) })] }) }), _jsx("div", { className: "lg:col-span-8 xl:col-span-9", children: _jsxs("div", { className: "overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900", children: [_jsxs("div", { className: "flex flex-col gap-2 border-b border-gray-100 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800", children: [_jsxs("div", { children: [_jsx("h2", { className: "text-sm font-semibold text-gray-900 dark:text-white", children: roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name) }), _jsxs("p", { className: "text-[11px] text-gray-500 dark:text-gray-400", children: [countRolePermissions(activeRole), " dari ", totalActionsCount, " izin aktif"] })] }), _jsx("input", { type: "text", value: moduleSearch, onChange: (e) => setModuleSearch(e.target.value), placeholder: "Cari modul...", className: "w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-52 dark:border-gray-700 dark:bg-gray-800 dark:text-white" })] }), _jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "w-full border-collapse text-left text-xs", children: [_jsx("thead", { children: _jsxs("tr", { className: "border-b border-gray-100 bg-gray-50/70 text-[11px] font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-400", children: [_jsx("th", { className: "px-3 py-2 font-medium", children: "Modul" }), CRUD_ACTIONS.map((crud) => (_jsx("th", { className: "w-16 px-2 py-2 text-center font-medium", children: actionLabels[crud] ?? DEFAULT_CRUD_LABELS[crud] }, crud))), _jsx("th", { className: "px-3 py-2 font-medium", children: "Izin Khusus & RLS" }), _jsx("th", { className: "w-14 px-2 py-2 text-center font-medium", children: "Semua" })] }) }), _jsx("tbody", { className: "divide-y divide-gray-100 dark:divide-gray-800", children: filteredModules.map((mod) => {
+                                                const roleActions = activeRole.permissions[mod.name] ?? [];
+                                                const roleScopes = activeRole.scopes?.[mod.name] ?? [];
+                                                const modScopes = mod.scopes ?? [];
+                                                const extraActions = mod.actions.filter((a) => !CRUD_ACTIONS.includes(a));
+                                                const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length;
+                                                const allSelected = mod.actions.length > 0 && activeCount === mod.actions.length;
+                                                const someSelected = activeCount > 0 && activeCount < mod.actions.length;
+                                                const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name);
+                                                return (_jsxs("tr", { className: "hover:bg-gray-50/60 dark:hover:bg-gray-800/30", children: [_jsx("td", { className: "px-3 py-2 font-medium text-gray-900 dark:text-white", children: modLabel }), CRUD_ACTIONS.map((crud) => {
+                                                            const supported = mod.actions.includes(crud);
+                                                            if (!supported) {
+                                                                return (_jsx("td", { className: "px-2 py-2 text-center text-gray-300 dark:text-gray-700", children: "\u2014" }, crud));
+                                                            }
+                                                            const allowed = roleActions.includes(crud);
+                                                            const crudLabel = actionLabels[crud] ?? DEFAULT_CRUD_LABELS[crud];
+                                                            return (_jsx("td", { className: "px-2 py-2 text-center", children: _jsx("div", { className: "inline-flex items-center justify-center", children: _jsx(TriStateCheckbox, { ariaLabel: `${modLabel} - ${crudLabel}`, checked: allowed, disabled: !isEditable, onChange: (next) => onTogglePermission?.(activeRole.name, mod.name, crud, next) }) }) }, crud));
+                                                        }), _jsx("td", { className: "px-3 py-2", children: extraActions.length === 0 && modScopes.length === 0 ? (_jsx("span", { className: "text-gray-300 dark:text-gray-700", children: "\u2014" })) : (_jsxs("div", { className: "flex flex-wrap items-center gap-x-3 gap-y-1", children: [extraActions.map((act) => {
+                                                                        const allowed = roleActions.includes(act);
+                                                                        const actLabel = actionLabels[act] ?? formatIdentifier(act);
+                                                                        const desc = actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act];
+                                                                        return (_jsxs("label", { title: desc, className: `inline-flex items-center gap-1.5 text-[11px] text-gray-700 dark:text-gray-300 ${isEditable ? 'cursor-pointer' : ''}`, children: [_jsx(TriStateCheckbox, { ariaLabel: `${modLabel} - ${actLabel}`, checked: allowed, disabled: !isEditable, onChange: (next) => onTogglePermission?.(activeRole.name, mod.name, act, next) }), _jsx("span", { children: actLabel })] }, act));
+                                                                    }), modScopes.map((scope) => {
+                                                                        const enabled = roleScopes.includes(scope);
+                                                                        const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope);
+                                                                        const scopeDesc = scopeDescriptions[`${mod.name}.${scope}`] ?? scopeDescriptions[scope];
+                                                                        return (_jsxs("label", { title: scopeDesc, className: `inline-flex items-center gap-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 ${onToggleScope ? 'cursor-pointer' : ''}`, children: [_jsx(TriStateCheckbox, { ariaLabel: `${modLabel} - RLS ${scopeLabel}`, checked: enabled, disabled: !onToggleScope, onChange: (next) => onToggleScope?.(activeRole.name, mod.name, scope, next) }), _jsxs("span", { children: ["RLS: ", scopeLabel] })] }, scope));
+                                                                    })] })) }), _jsx("td", { className: "px-2 py-2 text-center", children: _jsx("div", { className: "inline-flex items-center justify-center", children: _jsx(TriStateCheckbox, { ariaLabel: `Pilih semua aksi di modul ${modLabel}`, checked: allSelected, indeterminate: someSelected, disabled: !onToggleModule, onChange: (next) => onToggleModule?.(activeRole.name, mod.name, mod.actions, next) }) }) })] }, mod.name));
+                                            }) })] }) })] }) })] })) }));
 }
 export default RbacManagementView;
