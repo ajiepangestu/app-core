@@ -308,3 +308,19 @@ func ListenWithGracefulShutdown(app *fiber.App, port string, logger *slog.Logger
 		return nil
 	}
 }
+
+// DurationOrDefault returns value when positive, otherwise fallback.
+func DurationOrDefault(value, fallback time.Duration) time.Duration {
+	if value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+// IntOrDefault returns value when positive, otherwise fallback.
+func IntOrDefault(value, fallback int) int {
+	if value <= 0 {
+		return fallback
+	}
+	return value
+}

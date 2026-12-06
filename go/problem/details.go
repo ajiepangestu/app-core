@@ -2,7 +2,7 @@ package problem
 
 // Details implements RFC 9457 (Problem Details for HTTP APIs)
 type Details struct {
-	Type          string           `json:"type" validate:"required" example:"https://kingmobilindo.com/problems/invalid-credentials"`
+	Type          string           `json:"type" validate:"required" example:"https://example.com/problems/invalid-credentials"`
 	Title         string           `json:"title" validate:"required" example:"Invalid Credentials"`
 	Status        int              `json:"status" validate:"required" example:"401"`
 	Detail        string           `json:"detail" validate:"required" example:"Username/email or password is incorrect."`

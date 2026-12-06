@@ -7,7 +7,7 @@ import (
 
 func TestDetailsJSONSerialization(t *testing.T) {
 	d := Details{
-		Type:     "https://kingmobilindo.com/problems/validation-failed",
+		Type:     "https://example.com/problems/validation-failed",
 		Title:    "Validation Failed",
 		Status:   400,
 		Detail:   "Invalid request",

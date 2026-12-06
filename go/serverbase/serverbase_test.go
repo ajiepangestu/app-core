@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -50,5 +51,20 @@ func TestNewAppProbesAndNotFound(t *testing.T) {
 	notFoundResp.Body.Close()
 	if notFoundResp.StatusCode != http.StatusNotFound {
 		t.Fatalf("not-found status = %d, want 404", notFoundResp.StatusCode)
+	}
+}
+
+func TestDefaultHelpers(t *testing.T) {
+	if got := DurationOrDefault(0, 5*time.Second); got != 5*time.Second {
+		t.Fatalf("DurationOrDefault(0) = %v, want 5s", got)
+	}
+	if got := DurationOrDefault(2*time.Second, 5*time.Second); got != 2*time.Second {
+		t.Fatalf("DurationOrDefault(2s) = %v, want 2s", got)
+	}
+	if got := IntOrDefault(0, 10); got != 10 {
+		t.Fatalf("IntOrDefault(0) = %d, want 10", got)
+	}
+	if got := IntOrDefault(4, 10); got != 4 {
+		t.Fatalf("IntOrDefault(4) = %d, want 4", got)
 	}
 }
