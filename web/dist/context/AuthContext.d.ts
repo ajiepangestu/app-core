@@ -1,7 +1,6 @@
 import React from 'react';
 export interface AuthUserShape {
     role?: string;
-    [key: string]: unknown;
 }
 export interface AuthState<TUser extends AuthUserShape = AuthUserShape> {
     isAuthenticated: boolean;

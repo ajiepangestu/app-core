@@ -8,7 +8,6 @@ const DEFAULT_SESSION_PROBE_INTERVAL_MS = 4 * 60 * 1000
 
 export interface AuthUserShape {
   role?: string
-  [key: string]: unknown
 }
 
 export interface AuthState<TUser extends AuthUserShape = AuthUserShape> {
