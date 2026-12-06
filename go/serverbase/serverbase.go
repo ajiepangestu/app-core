@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"log/slog"
 	"net/http"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -159,6 +161,106 @@ func RegisterProbes(app *fiber.App, db *gorm.DB, appName, appEnv string) {
 			"env":      appEnv,
 		})
 	})
+}
+
+// RegisterSwagger attaches OpenAPI JSON, Swagger UI, and ReDoc routes when appEnv != "production".
+func RegisterSwagger(app *fiber.App, appEnv, title string) {
+	if strings.EqualFold(strings.TrimSpace(appEnv), "production") {
+		return
+	}
+	escapedTitle := html.EscapeString(strings.TrimSpace(title))
+	if escapedTitle == "" {
+		escapedTitle = "API"
+	}
+	app.Get("/api/schema", func(c fiber.Ctx) error {
+		c.Set(fiber.HeaderContentType, "application/json")
+		return c.SendFile("./docs/swagger.json")
+	})
+	app.Get("/api/schema/swagger-ui", func(c fiber.Ctx) error {
+		c.Set(fiber.HeaderContentType, "text/html")
+		return c.SendString(fmt.Sprintf(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>%s - Swagger UI</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({
+      url: '/api/schema',
+      dom_id: '#swagger-ui',
+    });
+  </script>
+</body>
+</html>`, escapedTitle))
+	})
+	app.Get("/api/schema/redoc", func(c fiber.Ctx) error {
+		c.Set(fiber.HeaderContentType, "text/html")
+		return c.SendString(fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+  <title>%s - ReDoc</title>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css?family=Montserrat:300,400,700|Roboto:300,400,700" rel="stylesheet">
+  <style>body { margin: 0; padding: 0; }</style>
+</head>
+<body>
+  <redoc spec-url='/api/schema'></redoc>
+  <script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js"></script>
+</body>
+</html>`, escapedTitle))
+	})
+	app.Get("/swagger", func(c fiber.Ctx) error {
+		return c.Redirect().To("/api/schema/swagger-ui")
+	})
+	app.Get("/docs", func(c fiber.Ctx) error {
+		return c.Redirect().To("/api/schema/swagger-ui")
+	})
+}
+
+// RegisterDiagnostics attaches GET /system/diagnostics guarded by optional role/auth middlewares.
+func RegisterDiagnostics(router fiber.Router, db *gorm.DB, appName, appEnv string, middlewares ...fiber.Handler) {
+	diagHandler := func(c fiber.Ctx) error {
+		sqlDB, err := db.DB()
+		var dbStats map[string]any
+		if err == nil {
+			stats := sqlDB.Stats()
+			dbStats = map[string]any{
+				"open_connections": stats.OpenConnections,
+				"in_use":           stats.InUse,
+				"idle":             stats.Idle,
+				"wait_count":       stats.WaitCount,
+				"max_open":         stats.MaxOpenConnections,
+			}
+		}
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return c.JSON(fiber.Map{
+			"app_name":       appName,
+			"app_env":        appEnv,
+			"go_version":     runtime.Version(),
+			"goroutines":     runtime.NumGoroutine(),
+			"alloc_mb":       float64(m.Alloc) / 1024 / 1024,
+			"total_alloc_mb": float64(m.TotalAlloc) / 1024 / 1024,
+			"sys_mb":         float64(m.Sys) / 1024 / 1024,
+			"num_gc":         m.NumGC,
+			"database":       dbStats,
+		})
+	}
+	if len(middlewares) == 0 {
+		router.Get("/system/diagnostics", diagHandler)
+		return
+	}
+	rest := make([]any, 0, len(middlewares))
+	for _, mw := range middlewares[1:] {
+		rest = append(rest, mw)
+	}
+	rest = append(rest, diagHandler)
+	router.Get("/system/diagnostics", middlewares[0], rest...)
 }
 
 // RegisterNotFound attaches the standardized RFC 9457 404 catch-all handler.

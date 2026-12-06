@@ -24,7 +24,7 @@ func TestMapError(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			mapped := MapError("test operation", test.err, "stock_unit.not_found", "Stock unit not found.")
+			mapped := MapError("test operation", test.err, "resource.not_found", "Resource not found.")
 			if got := problem.Status(mapped); got != test.wantStatus {
 				t.Fatalf("status = %d, want %d", got, test.wantStatus)
 			}
@@ -33,7 +33,7 @@ func TestMapError(t *testing.T) {
 }
 
 func TestRequireRows(t *testing.T) {
-	err := RequireRows("update", &gorm.DB{RowsAffected: 0}, "stock_unit.not_found", "Stock unit not found.")
+	err := RequireRows("update", &gorm.DB{RowsAffected: 0}, "resource.not_found", "Resource not found.")
 	if got := problem.Status(err); got != 404 {
 		t.Fatalf("status = %d, want 404", got)
 	}

@@ -28,9 +28,11 @@ func TestNewAppProbesAndNotFound(t *testing.T) {
 		Logger:             logger,
 	})
 	RegisterProbes(app, db, "test-app", "test")
+	RegisterSwagger(app, "development", "Test API")
+	RegisterDiagnostics(app, db, "test-app", "test")
 	RegisterNotFound(app)
 
-	for _, path := range []string{"/startupz", "/livez"} {
+	for _, path := range []string{"/startupz", "/livez", "/api/schema/swagger-ui", "/api/schema/redoc", "/system/diagnostics"} {
 		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
 		if err != nil {
 			t.Fatalf("%s failed: %v", path, err)
