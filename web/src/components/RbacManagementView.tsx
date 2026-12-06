@@ -75,8 +75,8 @@ function TriStateCheckbox({
 export function RbacManagementView({
   snapshot,
   isLoading = false,
-  title = 'Hak Akses & Role (RBAC)',
-  subtitle = 'Daftar role dan izin akses per modul (Khusus Superuser — Read-Only)',
+  title = 'Hak Akses',
+  subtitle = '',
   roleLabels = {},
   moduleLabels = {},
   actionLabels = {},
@@ -152,7 +152,7 @@ export function RbacManagementView({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
+            {subtitle && <p className="text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
