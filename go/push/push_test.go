@@ -61,7 +61,7 @@ func TestNewServiceRejectsInvalidConfiguration(t *testing.T) {
 		{
 			name: "subscriber email",
 			mutate: func(cfg *Config) {
-				cfg.SubscriberEmail = "mailto:test@example.com"
+				cfg.SubscriberEmail = "invalid-email"
 			},
 			wantErrKey: "VAPID_SUBSCRIBER_EMAIL",
 		},

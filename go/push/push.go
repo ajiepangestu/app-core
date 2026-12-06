@@ -116,6 +116,9 @@ func decodeVAPIDKey(name, value string, expectedBytes int) (string, []byte, erro
 
 func validateSubscriber(value string) (string, error) {
 	value = strings.TrimSpace(value)
+	if len(value) >= 7 && strings.EqualFold(value[:7], "mailto:") {
+		value = strings.TrimSpace(value[7:])
+	}
 	address, err := mail.ParseAddress(value)
 	if err != nil || address.Address != value {
 		return "", fmt.Errorf("VAPID_SUBSCRIBER_EMAIL must contain a valid email address")
