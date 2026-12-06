@@ -122,47 +122,50 @@ export function RbacManagementView({
 
   if (isLoading) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
-        <div className="h-6 w-56 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
-        <div className="mt-4 h-64 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800/60" />
+      <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="h-5 w-48 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="mt-3 h-48 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800/60" />
       </div>
     )
   }
 
   if (!snapshot) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-6 text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
+      <div className="rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
         Data kebijakan RBAC belum tersedia.
       </div>
     )
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-3">
+      <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-gray-900">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>
+            <h1 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
               {roles.length} Role
             </span>
-            <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            <span className="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
               {modules.length} Modul
             </span>
-            <span className="rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <span
+              title="Superuser tidak otomatis melewati izin bisnis; akses modul bisnis tetap mengikuti role."
+              className="rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+            >
               Superuser Bypass: {snapshot.superuserBypass ? 'ON' : 'OFF'}
             </span>
           </div>
         </div>
 
-        <div className="mt-4 flex gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <div className="mt-2.5 flex gap-1.5 border-t border-gray-100 pt-2.5 dark:border-gray-800">
           <button
             type="button"
             onClick={() => setActiveTab('by-role')}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               activeTab === 'by-role'
                 ? 'bg-brand-500 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
@@ -173,7 +176,7 @@ export function RbacManagementView({
           <button
             type="button"
             onClick={() => setActiveTab('by-action')}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               activeTab === 'by-action'
                 ? 'bg-brand-500 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
@@ -185,10 +188,10 @@ export function RbacManagementView({
       </div>
 
       {activeTab === 'by-role' && activeRole && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           <div className="lg:col-span-4 xl:col-span-3">
-            <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-              <div className="mb-3">
+            <div className="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+              <div className="mb-2">
                 <label className="sr-only" htmlFor="rbac-role-search">
                   Cari role
                 </label>
@@ -198,10 +201,10 @@ export function RbacManagementView({
                   value={roleSearch}
                   onChange={(e) => setRoleSearch(e.target.value)}
                   placeholder="Cari role..."
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 {filteredRoles.map((role) => {
                   const isSelected = role.name === activeRole.name
                   const permCount = countRolePermissions(role)
@@ -211,17 +214,17 @@ export function RbacManagementView({
                       key={role.name}
                       type="button"
                       onClick={() => setSelectedRoleName(role.name)}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                         isSelected
                           ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30'
                           : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/70'
                       }`}
                     >
-                      <div>
-                        <div className="font-medium">{label}</div>
-                        <div className="text-xs text-gray-400">{role.name}</div>
+                      <div className="truncate pr-2">
+                        <span className="font-medium">{label}</span>
+                        <span className="ml-1.5 text-[11px] text-gray-400">({role.name})</span>
                       </div>
-                      <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700">
+                      <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700">
                         {permCount}/{totalActionsCount}
                       </span>
                     </button>
@@ -231,15 +234,15 @@ export function RbacManagementView({
             </div>
           </div>
 
-          <div className="space-y-3 lg:col-span-8 xl:col-span-9">
-            <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2 lg:col-span-8 xl:col-span-9">
+            <div className="rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+                  <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
                     {roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name)}{' '}
                     <span className="text-xs font-normal text-gray-400">({activeRole.name})</span>
                   </h2>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
                     {countRolePermissions(activeRole)} dari {totalActionsCount} aksi diizinkan
                   </p>
                 </div>
@@ -248,87 +251,89 @@ export function RbacManagementView({
                   value={moduleSearch}
                   onChange={(e) => setModuleSearch(e.target.value)}
                   placeholder="Cari modul atau aksi..."
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand-500 sm:w-64 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-56 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </div>
             </div>
 
-            {filteredModules.map((mod) => {
-              const roleActions = activeRole.permissions[mod.name] ?? []
-              const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length
-              const isCollapsed = Boolean(collapsedModules[mod.name])
-              const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name)
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+              {filteredModules.map((mod) => {
+                const roleActions = activeRole.permissions[mod.name] ?? []
+                const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length
+                const isCollapsed = Boolean(collapsedModules[mod.name])
+                const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name)
 
-              return (
-                <div
-                  key={mod.name}
-                  className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleModule(mod.name)}
-                    className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                return (
+                  <div
+                    key={mod.name}
+                    className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-400">{isCollapsed ? '▶' : '▼'}</span>
-                      <span className="text-sm font-semibold text-gray-900 dark:text-white">{modLabel}</span>
-                      <span className="text-xs text-gray-400">({mod.name})</span>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        activeCount > 0
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => toggleModule(mod.name)}
+                      className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60"
                     >
-                      {activeCount}/{mod.actions.length} aktif
-                    </span>
-                  </button>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-gray-400">{isCollapsed ? '▶' : '▼'}</span>
+                        <span className="text-xs font-semibold text-gray-900 dark:text-white">{modLabel}</span>
+                        <span className="text-[11px] text-gray-400">({mod.name})</span>
+                      </div>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                          activeCount > 0
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+                        }`}
+                      >
+                        {activeCount}/{mod.actions.length}
+                      </span>
+                    </button>
 
-                  {!isCollapsed && (
-                    <div className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-                      {mod.actions.map((act) => {
-                        const allowed = roleActions.includes(act)
-                        const actLabel = actionLabels[act] ?? formatIdentifier(act)
-                        const desc = actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act]
-                        return (
-                          <div key={act} className="flex items-center justify-between px-4 py-2.5">
-                            <div>
-                              <div className="text-sm font-medium text-gray-800 dark:text-gray-200">
-                                {actLabel}{' '}
-                                <span className="text-xs font-normal text-gray-400">({act})</span>
+                    {!isCollapsed && (
+                      <div className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+                        {mod.actions.map((act) => {
+                          const allowed = roleActions.includes(act)
+                          const actLabel = actionLabels[act] ?? formatIdentifier(act)
+                          const desc = actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act]
+                          return (
+                            <div key={act} className="flex items-center justify-between px-3 py-1.5">
+                              <div className="min-w-0 pr-2">
+                                <div className="truncate text-xs font-medium text-gray-800 dark:text-gray-200">
+                                  {actLabel}{' '}
+                                  <span className="text-[11px] font-normal text-gray-400">({act})</span>
+                                </div>
+                                {desc && <div className="text-[11px] text-gray-500 dark:text-gray-400">{desc}</div>}
                               </div>
-                              {desc && <div className="text-xs text-gray-500 dark:text-gray-400">{desc}</div>}
+                              <span
+                                className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                                  allowed
+                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                    : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'
+                                }`}
+                              >
+                                {allowed ? 'Diizinkan' : 'Ditolak'}
+                              </span>
                             </div>
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                allowed
-                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                  : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'
-                              }`}
-                            >
-                              {allowed ? 'Diizinkan' : 'Ditolak'}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
       )}
 
       {activeTab === 'by-action' && activeAuditEntry && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <label htmlFor="rbac-audit-action" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="rbac-audit-action" className="block text-xs font-medium text-gray-700 dark:text-gray-300">
                 Pilih Aksi untuk Diaudit
               </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
                 Menampilkan seluruh role yang memiliki izin terhadap aksi terpilih
               </p>
             </div>
@@ -336,7 +341,7 @@ export function RbacManagementView({
               id="rbac-audit-action"
               value={activeAuditEntry.key}
               onChange={(e) => setSelectedAuditAction(e.target.value)}
-              className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             >
               {allActionEntries.map((entry) => (
                 <option key={entry.key} value={entry.key}>
@@ -346,20 +351,20 @@ export function RbacManagementView({
             </select>
           </div>
 
-          <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+          <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
             {roles.map((role) => {
               const allowed = (role.permissions[activeAuditEntry.moduleName] ?? []).includes(
                 activeAuditEntry.actionName,
               )
               const label = roleLabels[role.name] ?? formatIdentifier(role.name)
               return (
-                <div key={role.name} className="flex items-center justify-between px-4 py-3">
+                <div key={role.name} className="flex items-center justify-between px-3 py-2">
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{label}</span>
-                    <span className="ml-2 text-xs text-gray-400">({role.name})</span>
+                    <span className="text-xs font-medium text-gray-900 dark:text-white">{label}</span>
+                    <span className="ml-1.5 text-[11px] text-gray-400">({role.name})</span>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
                       allowed
                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                         : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'
