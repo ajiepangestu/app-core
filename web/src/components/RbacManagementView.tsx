@@ -84,12 +84,10 @@ export function RbacManagementView({
   onTogglePermission,
   onToggleModule,
 }: RbacManagementViewProps) {
-  const [activeTab, setActiveTab] = useState<'by-role' | 'by-action'>('by-role')
   const [selectedRoleName, setSelectedRoleName] = useState<string>('')
   const [roleSearch, setRoleSearch] = useState('')
   const [moduleSearch, setModuleSearch] = useState('')
   const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({})
-  const [selectedAuditAction, setSelectedAuditAction] = useState<string>('')
 
   const roles = useMemo(() => snapshot?.roles ?? [], [snapshot])
   const modules = useMemo(() => snapshot?.modules ?? [], [snapshot])
@@ -126,28 +124,6 @@ export function RbacManagementView({
       })
     })
   }, [actionLabels, moduleLabels, moduleSearch, modules])
-
-  const allActionEntries = useMemo(() => {
-    const list: { key: string; moduleName: string; actionName: string; label: string }[] = []
-    for (const mod of modules) {
-      const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name)
-      for (const act of mod.actions) {
-        const actLabel = actionLabels[act] ?? formatIdentifier(act)
-        list.push({
-          key: `${mod.name}.${act}`,
-          moduleName: mod.name,
-          actionName: act,
-          label: `${modLabel} — ${actLabel}`,
-        })
-      }
-    }
-    return list
-  }, [actionLabels, moduleLabels, modules])
-
-  const activeAuditEntry = useMemo(() => {
-    if (allActionEntries.length === 0) return null
-    return allActionEntries.find((e) => e.key === selectedAuditAction) ?? allActionEntries[0]
-  }, [allActionEntries, selectedAuditAction])
 
   const toggleModuleCollapse = (modName: string) => {
     setCollapsedModules((prev) => ({ ...prev, [modName]: !prev[modName] }))
@@ -193,34 +169,9 @@ export function RbacManagementView({
             </span>
           </div>
         </div>
-
-        <div className="mt-2.5 flex gap-1.5 border-t border-gray-100 pt-2.5 dark:border-gray-800">
-          <button
-            type="button"
-            onClick={() => setActiveTab('by-role')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              activeTab === 'by-role'
-                ? 'bg-brand-500 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
-            }`}
-          >
-            Lihat per Role
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('by-action')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              activeTab === 'by-action'
-                ? 'bg-brand-500 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
-            }`}
-          >
-            Audit per Aksi
-          </button>
-        </div>
       </div>
 
-      {activeTab === 'by-role' && activeRole && (
+      {activeRole && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           <div className="lg:col-span-4 xl:col-span-3">
             <div className="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
@@ -255,7 +206,6 @@ export function RbacManagementView({
                     >
                       <div className="truncate pr-2">
                         <span className="font-medium">{label}</span>
-                        <span className="ml-1.5 text-[11px] text-gray-400">({role.name})</span>
                       </div>
                       <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700">
                         {permCount}/{totalActionsCount}
@@ -272,8 +222,7 @@ export function RbacManagementView({
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
-                    {roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name)}{' '}
-                    <span className="text-xs font-normal text-gray-400">({activeRole.name})</span>
+                    {roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name)}
                   </h2>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400">
                     {countRolePermissions(activeRole)} dari {totalActionsCount} aksi diizinkan
@@ -311,7 +260,6 @@ export function RbacManagementView({
                       >
                         <span className="text-[10px] text-gray-400">{isCollapsed ? '▶' : '▼'}</span>
                         <span className="truncate text-xs font-semibold text-gray-900 dark:text-white">{modLabel}</span>
-                        <span className="text-[11px] text-gray-400">({mod.name})</span>
                       </button>
                       <div className="flex items-center gap-2">
                         <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
@@ -342,8 +290,7 @@ export function RbacManagementView({
                             >
                               <div className="min-w-0 pr-2">
                                 <div className="truncate text-xs font-medium text-gray-800 dark:text-gray-200">
-                                  {actLabel}{' '}
-                                  <span className="text-[11px] font-normal text-gray-400">({act})</span>
+                                  {actLabel}
                                 </div>
                                 {desc && <div className="text-[11px] text-gray-500 dark:text-gray-400">{desc}</div>}
                               </div>
@@ -362,63 +309,6 @@ export function RbacManagementView({
                 )
               })}
             </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'by-action' && activeAuditEntry && (
-        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <label htmlFor="rbac-audit-action" className="block text-xs font-medium text-gray-700 dark:text-gray-300">
-                Pilih Aksi untuk Diaudit
-              </label>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                Menampilkan seluruh role yang memiliki izin terhadap aksi terpilih
-              </p>
-            </div>
-            <select
-              id="rbac-audit-action"
-              value={activeAuditEntry.key}
-              onChange={(e) => setSelectedAuditAction(e.target.value)}
-              className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            >
-              {allActionEntries.map((entry) => (
-                <option key={entry.key} value={entry.key}>
-                  {entry.label} ({entry.key})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-            {roles.map((role) => {
-              const allowed = (role.permissions[activeAuditEntry.moduleName] ?? []).includes(
-                activeAuditEntry.actionName,
-              )
-              const label = roleLabels[role.name] ?? formatIdentifier(role.name)
-              return (
-                <label
-                  key={role.name}
-                  className={`flex items-center justify-between px-3 py-2 ${
-                    isEditable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''
-                  }`}
-                >
-                  <div>
-                    <span className="text-xs font-medium text-gray-900 dark:text-white">{label}</span>
-                    <span className="ml-1.5 text-[11px] text-gray-400">({role.name})</span>
-                  </div>
-                  <TriStateCheckbox
-                    ariaLabel={`${label} - ${activeAuditEntry.key}`}
-                    checked={allowed}
-                    disabled={!isEditable}
-                    onChange={(next) =>
-                      onTogglePermission?.(role.name, activeAuditEntry.moduleName, activeAuditEntry.actionName, next)
-                    }
-                  />
-                </label>
-              )
-            })}
           </div>
         </div>
       )}
