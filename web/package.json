@@ -1,6 +1,6 @@
 {
   "name": "@ajiepangestu/web-core",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -41,6 +41,10 @@
     "./components/*": {
       "types": "./dist/components/*.d.ts",
       "default": "./dist/components/*.js"
+    },
+    "./hooks/*": {
+      "types": "./dist/hooks/*.d.ts",
+      "default": "./dist/hooks/*.js"
     }
   },
   "scripts": {
