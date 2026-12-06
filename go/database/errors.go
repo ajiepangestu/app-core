@@ -9,6 +9,11 @@ import (
 	"github.com/ajiepangestu/app-core/go/problem"
 )
 
+// IsRecordNotFound reports whether err is gorm.ErrRecordNotFound.
+func IsRecordNotFound(err error) bool {
+	return errors.Is(err, gorm.ErrRecordNotFound)
+}
+
 // WrapError maps common GORM/PostgreSQL errors into RFC 9457 Problem Details errors.
 func WrapError(operation string, err error) error {
 	if err == nil {
