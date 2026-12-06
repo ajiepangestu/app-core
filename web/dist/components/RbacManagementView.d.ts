@@ -25,5 +25,5 @@ export interface RbacManagementViewProps {
     onTogglePermission?: (role: string, module: string, action: string, allowed: boolean) => void;
     onToggleModule?: (role: string, module: string, actions: string[], allowed: boolean) => void;
 }
-export declare function RbacManagementView({ snapshot, isLoading, title, subtitle, roleLabels, moduleLabels, actionLabels, actionDescriptions, onTogglePermission, onToggleModule, }: RbacManagementViewProps): React.JSX.Element;
+export declare function RbacManagementView({ snapshot, isLoading, roleLabels, moduleLabels, actionLabels, actionDescriptions, onTogglePermission, onToggleModule, }: RbacManagementViewProps): React.JSX.Element;
 export default RbacManagementView;

@@ -75,8 +75,6 @@ function TriStateCheckbox({
 export function RbacManagementView({
   snapshot,
   isLoading = false,
-  title = 'Hak Akses',
-  subtitle = '',
   roleLabels = {},
   moduleLabels = {},
   actionLabels = {},
@@ -148,29 +146,6 @@ export function RbacManagementView({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-gray-900">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h1>
-            {subtitle && <p className="text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-              {roles.length} Role
-            </span>
-            <span className="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-              {modules.length} Modul
-            </span>
-            <span
-              title="Superuser tidak otomatis melewati izin bisnis; akses modul bisnis tetap mengikuti role."
-              className="rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-            >
-              Superuser Bypass: {snapshot.superuserBypass ? 'ON' : 'OFF'}
-            </span>
-          </div>
-        </div>
-      </div>
-
       {activeRole && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           <div className="lg:col-span-4 xl:col-span-3">
