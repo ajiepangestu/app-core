@@ -5,11 +5,13 @@ import React, { useMemo, useState } from 'react'
 export interface RbacRoleSnapshot {
   name: string
   permissions: Record<string, string[]>
+  scopes?: Record<string, string[]>
 }
 
 export interface RbacModuleCatalog {
   name: string
   actions: string[]
+  scopes?: string[]
 }
 
 export interface RbacSnapshot {
@@ -28,8 +30,11 @@ export interface RbacManagementViewProps {
   moduleLabels?: Record<string, string>
   actionLabels?: Record<string, string>
   actionDescriptions?: Record<string, string>
+  scopeLabels?: Record<string, string>
+  scopeDescriptions?: Record<string, string>
   onTogglePermission?: (role: string, module: string, action: string, allowed: boolean) => void
   onToggleModule?: (role: string, module: string, actions: string[], allowed: boolean) => void
+  onToggleScope?: (role: string, module: string, scope: string, enabled: boolean) => void
 }
 
 function formatIdentifier(value: string): string {
@@ -79,8 +84,11 @@ export function RbacManagementView({
   moduleLabels = {},
   actionLabels = {},
   actionDescriptions = {},
+  scopeLabels = {},
+  scopeDescriptions = {},
   onTogglePermission,
   onToggleModule,
+  onToggleScope,
 }: RbacManagementViewProps) {
   const [selectedRoleName, setSelectedRoleName] = useState<string>('')
   const [roleSearch, setRoleSearch] = useState('')
@@ -216,6 +224,8 @@ export function RbacManagementView({
             <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
               {filteredModules.map((mod) => {
                 const roleActions = activeRole.permissions[mod.name] ?? []
+                const roleScopes = activeRole.scopes?.[mod.name] ?? []
+                const modScopes = mod.scopes ?? []
                 const activeCount = mod.actions.filter((a) => roleActions.includes(a)).length
                 const allSelected = mod.actions.length > 0 && activeCount === mod.actions.length
                 const someSelected = activeCount > 0 && activeCount < mod.actions.length
@@ -278,6 +288,41 @@ export function RbacManagementView({
                             </label>
                           )
                         })}
+                        {modScopes.length > 0 && (
+                          <>
+                            <div className="bg-gray-50/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">
+                              Batasan Data (RLS)
+                            </div>
+                            {modScopes.map((scope) => {
+                              const enabled = roleScopes.includes(scope)
+                              const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope)
+                              const scopeDesc = scopeDescriptions[`${mod.name}.${scope}`] ?? scopeDescriptions[scope]
+                              return (
+                                <label
+                                  key={scope}
+                                  className={`flex items-center justify-between px-3 py-1.5 ${
+                                    onToggleScope ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''
+                                  }`}
+                                >
+                                  <div className="min-w-0 pr-2">
+                                    <div className="truncate text-xs font-medium text-gray-800 dark:text-gray-200">
+                                      {scopeLabel}
+                                    </div>
+                                    {scopeDesc && (
+                                      <div className="text-[11px] text-gray-500 dark:text-gray-400">{scopeDesc}</div>
+                                    )}
+                                  </div>
+                                  <TriStateCheckbox
+                                    ariaLabel={`${modLabel} - ${scopeLabel}`}
+                                    checked={enabled}
+                                    disabled={!onToggleScope}
+                                    onChange={(next) => onToggleScope?.(activeRole.name, mod.name, scope, next)}
+                                  />
+                                </label>
+                              )
+                            })}
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

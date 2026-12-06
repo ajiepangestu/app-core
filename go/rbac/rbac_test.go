@@ -195,3 +195,33 @@ func TestRequireSuperuserAndCatalogSnapshot(t *testing.T) {
 		t.Fatalf("denied status = %d, want 403", respDenied.StatusCode)
 	}
 }
+
+func TestScopesAndCatalogSnapshot(t *testing.T) {
+	policy, err := NewPolicy(Config{
+		DefaultFallbackRole: "guest",
+		Roles: map[string]RoleConfig{
+			"sales": {
+				Permissions: map[string][]string{"sales": {"view", "create"}},
+				Scopes:      map[string][]string{"sales": {"booked_own_only"}},
+			},
+			"owner": {
+				Permissions: map[string][]string{"sales": {"view", "create"}},
+			},
+			"guest": {},
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewPolicy() error = %v", err)
+	}
+	if !policy.HasScope("sales", "sales", "booked_own_only") {
+		t.Fatal("expected sales to have sales.booked_own_only scope")
+	}
+	if policy.HasScope("owner", "sales", "booked_own_only") {
+		t.Fatal("expected owner not to have sales.booked_own_only scope")
+	}
+
+	snap := policy.CatalogSnapshot()
+	if len(snap.Modules) != 1 || len(snap.Modules[0].Scopes) != 1 || snap.Modules[0].Scopes[0] != "booked_own_only" {
+		t.Fatalf("unexpected module scopes in snapshot: %+v", snap.Modules)
+	}
+}

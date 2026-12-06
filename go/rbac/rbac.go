@@ -21,17 +21,19 @@ type Config struct {
 	Roles               map[string]RoleConfig `json:"roles"`
 }
 
-// RoleConfig defines aliases and module->actions permissions for a canonical role.
+// RoleConfig defines aliases, module->actions permissions, and optional module->scopes RLS rules for a canonical role.
 type RoleConfig struct {
 	Aliases     []string            `json:"aliases"`
 	Permissions map[string][]string `json:"permissions"`
+	Scopes      map[string][]string `json:"scopes,omitempty"`
 }
 
-// Policy holds a compiled, immutable lookup table for role resolution and permission checks.
+// Policy holds a compiled, immutable lookup table for role resolution, permissions, and RLS scopes.
 type Policy struct {
 	fallbackRole string
 	aliases      map[string]string
 	permissions  map[string]map[string]map[string]struct{}
+	scopes       map[string]map[string]map[string]struct{}
 }
 
 // LoadFromFile reads and compiles an RBAC policy from a JSON file path.
@@ -65,6 +67,7 @@ func NewPolicy(cfg Config) (*Policy, error) {
 
 	aliases := make(map[string]string)
 	permissions := make(map[string]map[string]map[string]struct{})
+	scopes := make(map[string]map[string]map[string]struct{})
 
 	for rawName, roleCfg := range cfg.Roles {
 		canonical := strings.ToLower(strings.TrimSpace(rawName))
@@ -79,22 +82,10 @@ func NewPolicy(cfg Config) (*Policy, error) {
 			}
 		}
 
-		modMap := make(map[string]map[string]struct{}, len(roleCfg.Permissions))
-		for rawMod, actions := range roleCfg.Permissions {
-			mod := strings.ToLower(strings.TrimSpace(rawMod))
-			if mod == "" {
-				continue
-			}
-			actSet := make(map[string]struct{}, len(actions))
-			for _, act := range actions {
-				normAct := strings.ToLower(strings.TrimSpace(act))
-				if normAct != "" {
-					actSet[normAct] = struct{}{}
-				}
-			}
-			modMap[mod] = actSet
+		permissions[canonical] = normalizeModuleBuckets(roleCfg.Permissions)
+		if len(roleCfg.Scopes) > 0 {
+			scopes[canonical] = normalizeModuleBuckets(roleCfg.Scopes)
 		}
-		permissions[canonical] = modMap
 	}
 
 	if _, ok := permissions[fallback]; !ok {
@@ -106,7 +97,27 @@ func NewPolicy(cfg Config) (*Policy, error) {
 		fallbackRole: fallback,
 		aliases:      aliases,
 		permissions:  permissions,
+		scopes:       scopes,
 	}, nil
+}
+
+func normalizeModuleBuckets(raw map[string][]string) map[string]map[string]struct{} {
+	modMap := make(map[string]map[string]struct{}, len(raw))
+	for rawMod, entries := range raw {
+		mod := strings.ToLower(strings.TrimSpace(rawMod))
+		if mod == "" {
+			continue
+		}
+		entrySet := make(map[string]struct{}, len(entries))
+		for _, entry := range entries {
+			norm := strings.ToLower(strings.TrimSpace(entry))
+			if norm != "" {
+				entrySet[norm] = struct{}{}
+			}
+		}
+		modMap[mod] = entrySet
+	}
+	return modMap
 }
 
 // ResolveRole normalizes a raw role string or alias to a canonical role, falling back to guest.
@@ -126,16 +137,28 @@ func (p *Policy) HasPermission(rawRole, module, action string) bool {
 	if p == nil {
 		return false
 	}
+	return p.hasBucketEntry(p.permissions, rawRole, module, action)
+}
+
+// HasScope reports whether the given role (or alias) has an RLS data scope rule on module.
+func (p *Policy) HasScope(rawRole, module, scope string) bool {
+	if p == nil {
+		return false
+	}
+	return p.hasBucketEntry(p.scopes, rawRole, module, scope)
+}
+
+func (p *Policy) hasBucketEntry(buckets map[string]map[string]map[string]struct{}, rawRole, module, entry string) bool {
 	canonical := p.ResolveRole(rawRole)
-	modMap, ok := p.permissions[canonical]
+	modMap, ok := buckets[canonical]
 	if !ok {
 		return false
 	}
-	actSet, ok := modMap[strings.ToLower(strings.TrimSpace(module))]
+	entrySet, ok := modMap[strings.ToLower(strings.TrimSpace(module))]
 	if !ok {
 		return false
 	}
-	_, allowed := actSet[strings.ToLower(strings.TrimSpace(action))]
+	_, allowed := entrySet[strings.ToLower(strings.TrimSpace(entry))]
 	return allowed
 }
 
@@ -172,16 +195,18 @@ func RequireSuperuser(checker SuperuserChecker) fiber.Handler {
 	}
 }
 
-// RoleSnapshot describes a single role and its active permissions per module.
+// RoleSnapshot describes a single role and its active permissions and RLS scopes per module.
 type RoleSnapshot struct {
 	Name        string              `json:"name"`
 	Permissions map[string][]string `json:"permissions"`
+	Scopes      map[string][]string `json:"scopes,omitempty"`
 }
 
-// ModuleCatalog describes a module and all known actions defined across the policy.
+// ModuleCatalog describes a module and all known actions and RLS scopes defined across the policy.
 type ModuleCatalog struct {
 	Name    string   `json:"name"`
 	Actions []string `json:"actions"`
+	Scopes  []string `json:"scopes,omitempty"`
 }
 
 // Snapshot is a read-only, JSON-serializable view of the compiled RBAC policy.
@@ -200,54 +225,85 @@ func (p *Policy) CatalogSnapshot() Snapshot {
 
 	roleNames := make([]string, 0, len(p.permissions))
 	moduleActions := make(map[string]map[string]struct{})
-	for roleName, mods := range p.permissions {
-		roleNames = append(roleNames, roleName)
-		for modName, acts := range mods {
-			if _, ok := moduleActions[modName]; !ok {
-				moduleActions[modName] = make(map[string]struct{})
-			}
-			for actName := range acts {
-				moduleActions[modName][actName] = struct{}{}
+	moduleScopes := make(map[string]map[string]struct{})
+	collectModuleEntries := func(byRole map[string]map[string]map[string]struct{}, target map[string]map[string]struct{}) {
+		for _, mods := range byRole {
+			for modName, entries := range mods {
+				if _, ok := target[modName]; !ok {
+					target[modName] = make(map[string]struct{})
+				}
+				for entryName := range entries {
+					target[modName][entryName] = struct{}{}
+				}
 			}
 		}
 	}
+	for roleName := range p.permissions {
+		roleNames = append(roleNames, roleName)
+	}
+	collectModuleEntries(p.permissions, moduleActions)
+	collectModuleEntries(p.scopes, moduleScopes)
 	sort.Strings(roleNames)
+
+	flattenSorted := func(mods map[string]map[string]struct{}) map[string][]string {
+		out := make(map[string][]string, len(mods))
+		for modName, entries := range mods {
+			list := make([]string, 0, len(entries))
+			for entryName := range entries {
+				list = append(list, entryName)
+			}
+			sort.Strings(list)
+			out[modName] = list
+		}
+		return out
+	}
 
 	roles := make([]RoleSnapshot, 0, len(roleNames))
 	for _, roleName := range roleNames {
-		mods := p.permissions[roleName]
-		perms := make(map[string][]string, len(mods))
-		for modName, acts := range mods {
-			actList := make([]string, 0, len(acts))
-			for actName := range acts {
-				actList = append(actList, actName)
-			}
-			sort.Strings(actList)
-			perms[modName] = actList
-		}
-		roles = append(roles, RoleSnapshot{
+		roleSnap := RoleSnapshot{
 			Name:        roleName,
-			Permissions: perms,
-		})
+			Permissions: flattenSorted(p.permissions[roleName]),
+		}
+		if len(p.scopes[roleName]) > 0 {
+			roleSnap.Scopes = flattenSorted(p.scopes[roleName])
+		}
+		roles = append(roles, roleSnap)
 	}
 
-	modNames := make([]string, 0, len(moduleActions))
+	modNameSet := make(map[string]struct{}, len(moduleActions)+len(moduleScopes))
 	for modName := range moduleActions {
+		modNameSet[modName] = struct{}{}
+	}
+	for modName := range moduleScopes {
+		modNameSet[modName] = struct{}{}
+	}
+	modNames := make([]string, 0, len(modNameSet))
+	for modName := range modNameSet {
 		modNames = append(modNames, modName)
 	}
 	sort.Strings(modNames)
 
 	modules := make([]ModuleCatalog, 0, len(modNames))
 	for _, modName := range modNames {
-		acts := moduleActions[modName]
-		actList := make([]string, 0, len(acts))
-		for actName := range acts {
+		actList := make([]string, 0, len(moduleActions[modName]))
+		for actName := range moduleActions[modName] {
 			actList = append(actList, actName)
 		}
 		sort.Strings(actList)
+
+		var scopeList []string
+		if len(moduleScopes[modName]) > 0 {
+			scopeList = make([]string, 0, len(moduleScopes[modName]))
+			for scopeName := range moduleScopes[modName] {
+				scopeList = append(scopeList, scopeName)
+			}
+			sort.Strings(scopeList)
+		}
+
 		modules = append(modules, ModuleCatalog{
 			Name:    modName,
 			Actions: actList,
+			Scopes:  scopeList,
 		})
 	}
 
