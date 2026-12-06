@@ -23,3 +23,53 @@ export const PROBLEM_HEADERS = {
   'Cache-Control': 'private, no-store',
   'Content-Type': 'application/problem+json',
 } as const
+
+export interface ProblemDetailsShape {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  instance?: string
+  code?: string
+  message?: string
+  error?: string
+  errors?: Record<string, string | string[]>
+}
+
+export function extractProblemFieldErrors(problem: unknown): Record<string, string> {
+  if (!problem || typeof problem !== 'object') return {}
+  const errors = (problem as ProblemDetailsShape).errors
+  if (!errors || typeof errors !== 'object') return {}
+  const out: Record<string, string> = {}
+  for (const [field, value] of Object.entries(errors)) {
+    if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'string') {
+      out[field] = value[0]
+    } else if (typeof value === 'string' && value) {
+      out[field] = value
+    }
+  }
+  return out
+}
+
+export function extractProblemMessage(
+  error: unknown,
+  fallback = 'An unexpected error occurred',
+  translator?: (problem: ProblemDetailsShape) => string | undefined,
+): string {
+  if (error instanceof Error) return error.message
+  if (!error || typeof error !== 'object') {
+    return typeof error === 'string' && error ? error : fallback
+  }
+  const shape = error as ProblemDetailsShape
+  if (translator) {
+    const translated = translator(shape)
+    if (translated) return translated
+  }
+  if (typeof shape.detail === 'string' && shape.detail) return shape.detail
+  if (typeof shape.title === 'string' && shape.title) return shape.title
+  if (typeof shape.message === 'string' && shape.message) return shape.message
+  if (typeof shape.error === 'string' && shape.error) return shape.error
+  const fieldErrors = extractProblemFieldErrors(shape)
+  const firstFieldError = Object.values(fieldErrors)[0]
+  return firstFieldError || fallback
+}

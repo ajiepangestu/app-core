@@ -116,3 +116,24 @@ func TestRequirePermissionMiddleware(t *testing.T) {
 		t.Fatalf("denied status = %d, want 403", respDenied.StatusCode)
 	}
 }
+
+func TestNormalizeRoleAndDefault(t *testing.T) {
+	allowed := []string{"admin", "owner", "sales"}
+	aliases := map[string]string{"administrator": "admin"}
+
+	if got, ok := NormalizeRole("  Admin ", allowed, aliases); !ok || got != "admin" {
+		t.Fatalf("NormalizeRole(Admin) = (%q, %v), want (admin, true)", got, ok)
+	}
+	if got, ok := NormalizeRole("administrator", allowed, aliases); !ok || got != "admin" {
+		t.Fatalf("NormalizeRole(administrator) = (%q, %v), want (admin, true)", got, ok)
+	}
+	if got, ok := NormalizeRole("superuser", allowed, aliases); ok || got != "" {
+		t.Fatalf("NormalizeRole(superuser) = (%q, %v), want ('', false)", got, ok)
+	}
+	if got, ok := NormalizeRoleOrDefault("   ", "sales", allowed, aliases); !ok || got != "sales" {
+		t.Fatalf("NormalizeRoleOrDefault(empty) = (%q, %v), want (sales, true)", got, ok)
+	}
+	if got, ok := NormalizeRoleOrDefault("OWNER", "sales", allowed, aliases); !ok || got != "owner" {
+		t.Fatalf("NormalizeRoleOrDefault(OWNER) = (%q, %v), want (owner, true)", got, ok)
+	}
+}

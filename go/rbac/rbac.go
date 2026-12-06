@@ -146,3 +146,28 @@ func RequirePermission(policy *Policy, module, action string) fiber.Handler {
 		return c.Next()
 	}
 }
+
+// NormalizeRole returns a canonical role if value matches an allowed role or alias.
+func NormalizeRole(value string, allowed []string, aliases map[string]string) (string, bool) {
+	norm := strings.ToLower(strings.TrimSpace(value))
+	if norm == "" {
+		return "", false
+	}
+	if canonical, ok := aliases[norm]; ok {
+		norm = strings.ToLower(strings.TrimSpace(canonical))
+	}
+	for _, role := range allowed {
+		if strings.ToLower(strings.TrimSpace(role)) == norm {
+			return norm, true
+		}
+	}
+	return "", false
+}
+
+// NormalizeRoleOrDefault applies defaultValue when value is empty or whitespace.
+func NormalizeRoleOrDefault(value, defaultValue string, allowed []string, aliases map[string]string) (string, bool) {
+	if strings.TrimSpace(value) == "" {
+		return NormalizeRole(defaultValue, allowed, aliases)
+	}
+	return NormalizeRole(value, allowed, aliases)
+}
