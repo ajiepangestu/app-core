@@ -35,3 +35,8 @@ func UserID(c fiber.Ctx) uint {
 	value, _ := c.Locals("user_id").(uint)
 	return value
 }
+
+// GetUserID is an alias for UserID.
+func GetUserID(c fiber.Ctx) uint {
+	return UserID(c)
+}
