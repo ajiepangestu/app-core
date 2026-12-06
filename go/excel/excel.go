@@ -219,3 +219,79 @@ func BuildWorkbook(sheetName string, columns []Column, rows [][]any) ([]byte, er
 	}
 	return buf.Bytes(), nil
 }
+
+// WriteStyledSheet generates a styled single-sheet XLSX workbook with auto-sized columns.
+func WriteStyledSheet(sheetName string, headers []string, rows [][]any) ([]byte, error) {
+	f := excelize.NewFile()
+	defer func() { _ = f.Close() }()
+
+	defaultSheet := f.GetSheetName(0)
+	if sheetName != "" && sheetName != defaultSheet {
+		_ = f.SetSheetName(defaultSheet, sheetName)
+	}
+	if sheetName == "" {
+		sheetName = defaultSheet
+	}
+
+	headerStyle, err := f.NewStyle(&excelize.Style{
+		Font:      &excelize.Font{Bold: true, Color: "FFFFFF"},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"1A3A5C"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+		Border: []excelize.Border{
+			{Type: "left", Color: "CBD5E1", Style: 1},
+			{Type: "right", Color: "CBD5E1", Style: 1},
+			{Type: "top", Color: "CBD5E1", Style: 1},
+			{Type: "bottom", Color: "CBD5E1", Style: 1},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	cellStyle, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "E2E8F0", Style: 1},
+			{Type: "right", Color: "E2E8F0", Style: 1},
+			{Type: "top", Color: "E2E8F0", Style: 1},
+			{Type: "bottom", Color: "E2E8F0", Style: 1},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	colWidths := make([]int, len(headers))
+	for cIdx, h := range headers {
+		cell, _ := excelize.CoordinatesToCellName(cIdx+1, 1)
+		_ = f.SetCellValue(sheetName, cell, h)
+		_ = f.SetCellStyle(sheetName, cell, cell, headerStyle)
+		colWidths[cIdx] = len(h) + 4
+	}
+	_ = f.SetRowHeight(sheetName, 1, 24)
+
+	for rIdx, row := range rows {
+		rowNum := rIdx + 2
+		for cIdx, val := range row {
+			if cIdx >= len(headers) {
+				break
+			}
+			cell, _ := excelize.CoordinatesToCellName(cIdx+1, rowNum)
+			_ = f.SetCellValue(sheetName, cell, val)
+			_ = f.SetCellStyle(sheetName, cell, cell, cellStyle)
+			if s := fmt.Sprint(val); len(s)+3 > colWidths[cIdx] {
+				colWidths[cIdx] = min(len(s)+3, 45)
+			}
+		}
+	}
+
+	for cIdx, w := range colWidths {
+		colName, _ := excelize.ColumnNumberToName(cIdx + 1)
+		_ = f.SetColWidth(sheetName, colName, colName, float64(w))
+	}
+
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
