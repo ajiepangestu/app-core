@@ -1,0 +1,56 @@
+export function createProblemPayload(problemBaseUrl, options) {
+    const base = problemBaseUrl.replace(/\/+$/, '');
+    return {
+        type: `${base}/${options.type}`,
+        title: options.title,
+        status: options.status,
+        detail: options.detail,
+        ...(options.instance ? { instance: options.instance } : {}),
+        code: options.code,
+    };
+}
+export const PROBLEM_HEADERS = {
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'application/problem+json',
+};
+export function extractProblemFieldErrors(problem) {
+    if (!problem || typeof problem !== 'object')
+        return {};
+    const errors = problem.errors;
+    if (!errors || typeof errors !== 'object')
+        return {};
+    const out = {};
+    for (const [field, value] of Object.entries(errors)) {
+        if (Array.isArray(value) && value.length > 0 && typeof value[0] === 'string') {
+            out[field] = value[0];
+        }
+        else if (typeof value === 'string' && value) {
+            out[field] = value;
+        }
+    }
+    return out;
+}
+export function extractProblemMessage(error, fallback = 'An unexpected error occurred', translator) {
+    if (error instanceof Error)
+        return error.message;
+    if (!error || typeof error !== 'object') {
+        return typeof error === 'string' && error ? error : fallback;
+    }
+    const shape = error;
+    if (translator) {
+        const translated = translator(shape);
+        if (translated)
+            return translated;
+    }
+    if (typeof shape.detail === 'string' && shape.detail)
+        return shape.detail;
+    if (typeof shape.title === 'string' && shape.title)
+        return shape.title;
+    if (typeof shape.message === 'string' && shape.message)
+        return shape.message;
+    if (typeof shape.error === 'string' && shape.error)
+        return shape.error;
+    const fieldErrors = extractProblemFieldErrors(shape);
+    const firstFieldError = Object.values(fieldErrors)[0];
+    return firstFieldError || fallback;
+}
