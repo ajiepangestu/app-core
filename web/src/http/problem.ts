@@ -1,0 +1,25 @@
+export interface ProblemResponseOptions {
+  code: string
+  detail: string
+  instance?: string
+  status: number
+  title: string
+  type: string
+}
+
+export function createProblemPayload(problemBaseUrl: string, options: ProblemResponseOptions) {
+  const base = problemBaseUrl.replace(/\/+$/, '')
+  return {
+    type: `${base}/${options.type}`,
+    title: options.title,
+    status: options.status,
+    detail: options.detail,
+    ...(options.instance ? { instance: options.instance } : {}),
+    code: options.code,
+  }
+}
+
+export const PROBLEM_HEADERS = {
+  'Cache-Control': 'private, no-store',
+  'Content-Type': 'application/problem+json',
+} as const
