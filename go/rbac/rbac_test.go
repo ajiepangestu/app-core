@@ -1,6 +1,7 @@
 package rbac
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -135,5 +136,62 @@ func TestNormalizeRoleAndDefault(t *testing.T) {
 	}
 	if got, ok := NormalizeRoleOrDefault("OWNER", "sales", allowed, aliases); !ok || got != "owner" {
 		t.Fatalf("NormalizeRoleOrDefault(OWNER) = (%q, %v), want (owner, true)", got, ok)
+	}
+}
+
+func TestRequireSuperuserAndCatalogSnapshot(t *testing.T) {
+	policy, err := LoadFromBytes([]byte(samplePolicyJSON))
+	if err != nil {
+		t.Fatalf("LoadFromBytes() error = %v", err)
+	}
+
+	snap := policy.CatalogSnapshot()
+	if snap.SuperuserBypass {
+		t.Fatal("expected SuperuserBypass=false")
+	}
+	if len(snap.Roles) != 3 {
+		t.Fatalf("len(Roles) = %d, want 3", len(snap.Roles))
+	}
+	if len(snap.Modules) != 2 {
+		t.Fatalf("len(Modules) = %d, want 2", len(snap.Modules))
+	}
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	app := fiber.New(fiber.Config{ErrorHandler: problem.NewHandler(logger)})
+	app.Use(func(c fiber.Ctx) error {
+		if c.Get("X-Test-User") == "super" {
+			c.Locals("user_id", uint(1))
+		} else if c.Get("X-Test-User") == "regular" {
+			c.Locals("user_id", uint(2))
+		}
+		return c.Next()
+	})
+	checker := SuperuserCheckerFunc(func(_ context.Context, userID uint) bool {
+		return userID == 1
+	})
+	app.Get("/rbac/matrix", RequireSuperuser(checker), func(c fiber.Ctx) error {
+		return c.JSON(policy.CatalogSnapshot())
+	})
+
+	reqAllowed := httptest.NewRequest(http.MethodGet, "/rbac/matrix", nil)
+	reqAllowed.Header.Set("X-Test-User", "super")
+	respAllowed, err := app.Test(reqAllowed)
+	if err != nil {
+		t.Fatalf("allowed request failed: %v", err)
+	}
+	respAllowed.Body.Close()
+	if respAllowed.StatusCode != http.StatusOK {
+		t.Fatalf("allowed status = %d, want 200", respAllowed.StatusCode)
+	}
+
+	reqDenied := httptest.NewRequest(http.MethodGet, "/rbac/matrix", nil)
+	reqDenied.Header.Set("X-Test-User", "regular")
+	respDenied, err := app.Test(reqDenied)
+	if err != nil {
+		t.Fatalf("denied request failed: %v", err)
+	}
+	respDenied.Body.Close()
+	if respDenied.StatusCode != http.StatusForbidden {
+		t.Fatalf("denied status = %d, want 403", respDenied.StatusCode)
 	}
 }

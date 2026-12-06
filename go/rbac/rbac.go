@@ -1,9 +1,11 @@
 package rbac
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -144,6 +146,116 @@ func RequirePermission(policy *Policy, module, action string) fiber.Handler {
 			return problem.New("auth.forbidden", "You do not have permission to perform this action.")
 		}
 		return c.Next()
+	}
+}
+
+// SuperuserChecker verifies whether a user ID holds superuser status.
+type SuperuserChecker interface {
+	IsSuperuser(ctx context.Context, userID uint) bool
+}
+
+// SuperuserCheckerFunc adapts a function to SuperuserChecker.
+type SuperuserCheckerFunc func(ctx context.Context, userID uint) bool
+
+func (f SuperuserCheckerFunc) IsSuperuser(ctx context.Context, userID uint) bool {
+	return f(ctx, userID)
+}
+
+// RequireSuperuser enforces that the authenticated caller is a superuser.
+func RequireSuperuser(checker SuperuserChecker) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		userID := authjwt.UserID(c)
+		if userID == 0 || checker == nil || !checker.IsSuperuser(c.Context(), userID) {
+			return problem.New("auth.forbidden", "Superuser access is required.")
+		}
+		return c.Next()
+	}
+}
+
+// RoleSnapshot describes a single role and its active permissions per module.
+type RoleSnapshot struct {
+	Name        string              `json:"name"`
+	Permissions map[string][]string `json:"permissions"`
+}
+
+// ModuleCatalog describes a module and all known actions defined across the policy.
+type ModuleCatalog struct {
+	Name    string   `json:"name"`
+	Actions []string `json:"actions"`
+}
+
+// Snapshot is a read-only, JSON-serializable view of the compiled RBAC policy.
+type Snapshot struct {
+	DefaultFallbackRole string          `json:"defaultFallbackRole"`
+	SuperuserBypass     bool            `json:"superuserBypass"`
+	Roles               []RoleSnapshot  `json:"roles"`
+	Modules             []ModuleCatalog `json:"modules"`
+}
+
+// CatalogSnapshot returns a deterministic snapshot of roles, modules, and permissions.
+func (p *Policy) CatalogSnapshot() Snapshot {
+	if p == nil {
+		return Snapshot{DefaultFallbackRole: "guest", SuperuserBypass: false}
+	}
+
+	roleNames := make([]string, 0, len(p.permissions))
+	moduleActions := make(map[string]map[string]struct{})
+	for roleName, mods := range p.permissions {
+		roleNames = append(roleNames, roleName)
+		for modName, acts := range mods {
+			if _, ok := moduleActions[modName]; !ok {
+				moduleActions[modName] = make(map[string]struct{})
+			}
+			for actName := range acts {
+				moduleActions[modName][actName] = struct{}{}
+			}
+		}
+	}
+	sort.Strings(roleNames)
+
+	roles := make([]RoleSnapshot, 0, len(roleNames))
+	for _, roleName := range roleNames {
+		mods := p.permissions[roleName]
+		perms := make(map[string][]string, len(mods))
+		for modName, acts := range mods {
+			actList := make([]string, 0, len(acts))
+			for actName := range acts {
+				actList = append(actList, actName)
+			}
+			sort.Strings(actList)
+			perms[modName] = actList
+		}
+		roles = append(roles, RoleSnapshot{
+			Name:        roleName,
+			Permissions: perms,
+		})
+	}
+
+	modNames := make([]string, 0, len(moduleActions))
+	for modName := range moduleActions {
+		modNames = append(modNames, modName)
+	}
+	sort.Strings(modNames)
+
+	modules := make([]ModuleCatalog, 0, len(modNames))
+	for _, modName := range modNames {
+		acts := moduleActions[modName]
+		actList := make([]string, 0, len(acts))
+		for actName := range acts {
+			actList = append(actList, actName)
+		}
+		sort.Strings(actList)
+		modules = append(modules, ModuleCatalog{
+			Name:    modName,
+			Actions: actList,
+		})
+	}
+
+	return Snapshot{
+		DefaultFallbackRole: p.fallbackRole,
+		SuperuserBypass:     false,
+		Roles:               roles,
+		Modules:             modules,
 	}
 }
 
