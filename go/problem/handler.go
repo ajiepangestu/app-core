@@ -17,8 +17,12 @@ var catalog = map[string]Spec{
 	"validation.failed":                          {"https://kingmobilindo.com/problems/validation-failed", "Validation Failed", http.StatusUnprocessableEntity},
 	"auth.invalid_credentials":                   {"https://kingmobilindo.com/problems/invalid-credentials", "Invalid Credentials", http.StatusUnauthorized},
 	"auth.invalid_token":                         {"https://kingmobilindo.com/problems/invalid-token", "Authentication Required", http.StatusUnauthorized},
+	"auth.invalid_refresh_token":                 {"https://kingmobilindo.com/problems/invalid-refresh-token", "Refresh Token Invalid or Expired", http.StatusUnauthorized},
 	"auth.refresh_conflict":                      {"https://kingmobilindo.com/problems/refresh-conflict", "Refresh Already In Progress", http.StatusConflict},
 	"auth.forbidden":                             {"https://kingmobilindo.com/problems/forbidden", "Access Denied", http.StatusForbidden},
+	"resource.not_found":                         {"https://kingmobilindo.com/problems/resource-not-found", "Resource Not Found", http.StatusNotFound},
+	"resource.conflict":                          {"https://kingmobilindo.com/problems/resource-conflict", "Resource Conflict", http.StatusConflict},
+	"service.unavailable":                        {"https://kingmobilindo.com/problems/service-unavailable", "Service Unavailable", http.StatusServiceUnavailable},
 	"http.rate_limited":                          {"https://kingmobilindo.com/problems/rate-limited", "Too Many Requests", http.StatusTooManyRequests},
 	"http.route_not_found":                       {"https://kingmobilindo.com/problems/route-not-found", "Route Not Found", http.StatusNotFound},
 	"http.body_too_large":                        {"https://kingmobilindo.com/problems/body-too-large", "Request Body Too Large", http.StatusRequestEntityTooLarge},
@@ -76,6 +80,13 @@ var catalog = map[string]Spec{
 	"upload.unsupported_type":                    {"https://kingmobilindo.com/problems/upload-unsupported-type", "Unsupported Upload Type", http.StatusUnsupportedMediaType},
 	"upload.dir_failed":                          {"https://kingmobilindo.com/problems/upload-storage-unavailable", "Upload Storage Unavailable", http.StatusInternalServerError},
 	"upload.save_failed":                         {"https://kingmobilindo.com/problems/upload-save-failed", "Upload Failed", http.StatusInternalServerError},
+}
+
+// RegisterCatalog registers or overrides application-specific problem specs at startup.
+func RegisterCatalog(entries map[string]Spec) {
+	for code, spec := range entries {
+		catalog[code] = spec
+	}
 }
 
 func NewHandler(logger *slog.Logger) fiber.ErrorHandler {
