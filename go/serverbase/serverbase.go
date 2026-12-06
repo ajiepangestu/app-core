@@ -35,6 +35,7 @@ type Options struct {
 	TrustedProxies            []string
 	CORSAllowedOrigins        []string
 	CrossOriginResourcePolicy string
+	StructValidator           fiber.StructValidator
 	Logger                    *slog.Logger
 }
 
@@ -91,18 +92,19 @@ func NewApp(opts Options) *fiber.App {
 		ProxyHeader:        proxyHeader,
 		TrustProxyConfig:   trustProxyConfig,
 		EnableIPValidation: true,
+		StructValidator:    opts.StructValidator,
 		ErrorHandler:       problem.NewHandler(logger),
 	})
 
 	app.Use(recoverer.New(recoverer.Config{EnableStackTrace: false}))
-	app.Use(compress.New())
+	app.Use(compress.New(compress.Config{Level: compress.LevelBestSpeed}))
 	app.Use(platformmw.LimitInboundRequestID)
 	app.Use(requestid.New())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     opts.CORSAllowedOrigins,
 		AllowCredentials: true,
-		AllowMethods:     []string{fiber.MethodGet, fiber.MethodPost, fiber.MethodPut, fiber.MethodPatch, fiber.MethodDelete, fiber.MethodOptions},
-		AllowHeaders:     []string{fiber.HeaderAuthorization, fiber.HeaderContentType, fiber.HeaderAccept, "X-Request-ID"},
+		AllowMethods:     []string{fiber.MethodGet, fiber.MethodPost, fiber.MethodPut, fiber.MethodPatch, fiber.MethodDelete, fiber.MethodOptions, fiber.MethodHead},
+		AllowHeaders:     []string{fiber.HeaderAuthorization, fiber.HeaderContentType, fiber.HeaderXRequestID, "Accept", "Origin", "X-Requested-With"},
 		ExposeHeaders:    []string{fiber.HeaderContentDisposition, fiber.HeaderContentLength},
 	}))
 	app.Use(helmet.New(helmet.Config{
