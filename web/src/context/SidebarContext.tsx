@@ -26,9 +26,11 @@ const SidebarContext = createContext<SidebarContextType>({
   setIsMobileOpen: () => {},
 })
 
+const DEFAULT_SIDEBAR_STORAGE_KEY = `${(process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app'}_sidebar_collapsed`
+
 export const SidebarProvider: React.FC<SidebarProviderProps> = ({
   children,
-  storageKey = 'app_sidebar_collapsed',
+  storageKey = DEFAULT_SIDEBAR_STORAGE_KEY,
   defaultCollapsed = false,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed)
