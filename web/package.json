@@ -1,6 +1,6 @@
 {
   "name": "@ajiepangestu/web-core",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -13,6 +13,10 @@
     "./rbac": {
       "types": "./dist/rbac.d.ts",
       "default": "./dist/rbac.js"
+    },
+    "./swrConfig": {
+      "types": "./dist/swrConfig.d.ts",
+      "default": "./dist/swrConfig.js"
     },
     "./auth/*": {
       "types": "./dist/auth/*.d.ts",
