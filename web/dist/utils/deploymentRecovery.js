@@ -1,0 +1,118 @@
+export const CHUNK_RELOAD_STORAGE_KEY = 'app_deployment_reload_at';
+export const CHUNK_RELOAD_COOLDOWN_MS = 15_000;
+const CHUNK_ERROR_PATTERNS = [
+    /ChunkLoadError/i,
+    /Loading chunk .+ failed/i,
+    /Loading CSS chunk .+ failed/i,
+    /Failed to fetch dynamically imported module/i,
+    /Importing a module script failed/i,
+    /Unable to preload CSS/i,
+];
+function extractErrorDetails(error) {
+    if (typeof error === 'string') {
+        return { name: '', message: error };
+    }
+    if (error && typeof error === 'object') {
+        const record = error;
+        return {
+            name: typeof record.name === 'string' ? record.name : '',
+            message: typeof record.message === 'string' ? record.message : '',
+        };
+    }
+    return { name: '', message: '' };
+}
+/**
+ * Returns true when an error indicates stale or missing Next.js build assets
+ * after a deployment update.
+ */
+export function isChunkLoadError(error) {
+    const { name, message } = extractErrorDetails(error);
+    if (name === 'ChunkLoadError') {
+        return true;
+    }
+    return CHUNK_ERROR_PATTERNS.some((pattern) => pattern.test(message));
+}
+/**
+ * Returns true when a resource error event originates from a Next.js static
+ * script or stylesheet element.
+ */
+export function isNextStaticAssetElement(target) {
+    if (!target || typeof target !== 'object') {
+        return false;
+    }
+    const element = target;
+    const tagName = typeof element.tagName === 'string' ? element.tagName.toUpperCase() : '';
+    if (tagName === 'SCRIPT' && typeof element.src === 'string') {
+        return element.src.includes('/_next/static/');
+    }
+    if (tagName === 'LINK' && typeof element.href === 'string') {
+        const rel = typeof element.rel === 'string' ? element.rel.toLowerCase() : '';
+        return rel === 'stylesheet' && element.href.includes('/_next/static/');
+    }
+    return false;
+}
+/**
+ * Triggers a hard page reload when stale deployment assets fail to load,
+ * guarded by a session cooldown to prevent infinite reload loops.
+ */
+export function tryDeploymentReload(options = {}) {
+    const isOnline = options.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+    if (!isOnline()) {
+        return false;
+    }
+    const now = options.now ?? (() => Date.now());
+    const currentTime = now();
+    const storageKey = options.storageKey ?? CHUNK_RELOAD_STORAGE_KEY;
+    const storage = options.storage !== undefined ? options.storage : typeof window !== 'undefined' ? window.sessionStorage : null;
+    if (storage) {
+        try {
+            const rawLastReload = storage.getItem(storageKey);
+            const lastReloadAt = rawLastReload ? Number(rawLastReload) : 0;
+            if (Number.isFinite(lastReloadAt) && lastReloadAt > 0 && currentTime - lastReloadAt < CHUNK_RELOAD_COOLDOWN_MS) {
+                return false;
+            }
+            storage.setItem(storageKey, String(currentTime));
+        }
+        catch {
+            // Ignore storage access errors in restricted browser contexts.
+        }
+    }
+    if (options.onReload) {
+        options.onReload();
+        return true;
+    }
+    if (typeof window !== 'undefined') {
+        window.location.reload();
+        return true;
+    }
+    return false;
+}
+/**
+ * Registers global listeners to automatically recover from stale Next.js chunks
+ * and stylesheets after a deployment update.
+ */
+export function installDeploymentRecoveryListeners(options = {}) {
+    if (typeof window === 'undefined') {
+        return () => { };
+    }
+    const handleWindowError = (event) => {
+        if (isNextStaticAssetElement(event.target)) {
+            tryDeploymentReload(options);
+            return;
+        }
+        if ('error' in event && isChunkLoadError(event.error ?? event.message)) {
+            tryDeploymentReload(options);
+        }
+    };
+    const handleUnhandledRejection = (event) => {
+        if (isChunkLoadError(event.reason)) {
+            tryDeploymentReload(options);
+        }
+    };
+    window.addEventListener('error', handleWindowError, true);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    return () => {
+        window.removeEventListener('error', handleWindowError, true);
+        window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
+}
