@@ -1,5 +1,4 @@
 export * from './rbac.js';
-export * from './swrConfig.js';
 export * from './auth/bff.js';
 export * from './auth/csrf.js';
 export * from './auth/middleware.js';
