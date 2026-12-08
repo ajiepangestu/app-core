@@ -1,3 +1,5 @@
+import { NextResponse } from 'next/server.js'
+
 export interface ProblemResponseOptions {
   code: string
   detail: string
@@ -23,6 +25,15 @@ export const PROBLEM_HEADERS = {
   'Cache-Control': 'private, no-store',
   'Content-Type': 'application/problem+json',
 } as const
+
+export function createProblemResponse(problemBaseUrl: string) {
+  return function problemResponse(options: ProblemResponseOptions) {
+    return NextResponse.json(createProblemPayload(problemBaseUrl, options), {
+      headers: PROBLEM_HEADERS,
+      status: options.status,
+    })
+  }
+}
 
 export interface ProblemDetailsShape {
   type?: string

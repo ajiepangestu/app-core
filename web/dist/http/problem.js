@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server.js';
 export function createProblemPayload(problemBaseUrl, options) {
     const base = problemBaseUrl.replace(/\/+$/, '');
     return {
@@ -13,6 +14,14 @@ export const PROBLEM_HEADERS = {
     'Cache-Control': 'private, no-store',
     'Content-Type': 'application/problem+json',
 };
+export function createProblemResponse(problemBaseUrl) {
+    return function problemResponse(options) {
+        return NextResponse.json(createProblemPayload(problemBaseUrl, options), {
+            headers: PROBLEM_HEADERS,
+            status: options.status,
+        });
+    };
+}
 export function extractProblemFieldErrors(problem) {
     if (!problem || typeof problem !== 'object')
         return {};
