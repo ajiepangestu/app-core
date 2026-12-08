@@ -28,3 +28,8 @@ export function createSessionCookieNames(prefix: string): SessionCookieNames {
     USER_INFO_COOKIE: `${clean}_user_info`,
   }
 }
+
+export function getDefaultSessionCookieNames(): SessionCookieNames {
+  const slug = (process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app'
+  return createSessionCookieNames(slug)
+}

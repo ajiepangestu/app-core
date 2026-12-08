@@ -6,32 +6,33 @@ export interface CountResponseShape {
   total?: number
 }
 
-type PaginatedPayload<Item, Meta> = {
+type PaginatedPayload<Item, Meta, Summary> = {
   data?: Item[]
   meta?: Meta
+  summary?: Summary
 }
 
-type ListResponse<Item, Meta> =
+type ListResponse<Item, Meta, Summary> =
   | {
       status: 200
-      data: PaginatedPayload<Item, Meta>
+      data: PaginatedPayload<Item, Meta, Summary>
     }
   | {
       status: number
       data: unknown
     }
 
-type ListHookResult<Item, Meta> = {
-  data?: ListResponse<Item, Meta>
+type ListHookResult<Item, Meta, Summary> = {
+  data?: ListResponse<Item, Meta, Summary>
   isValidating: boolean
   error?: unknown
   mutate: () => Promise<unknown>
 }
 
-export type PaginatedListHook<Params extends object, Item, Meta, SwrConfig> = (
+export type PaginatedListHook<Params extends object, Item, Meta, SwrConfig, Summary = undefined> = (
   params?: Params,
   options?: { swr?: SwrConfig },
-) => ListHookResult<Item, Meta>
+) => ListHookResult<Item, Meta, Summary>
 
 type CountEnvelopePayload<CountData> = {
   data?: CountData
@@ -59,7 +60,7 @@ export type PaginatedCountHook<Params extends object, CountData, SwrConfig> = (
   options?: { swr?: SwrConfig },
 ) => CountHookResult<CountData>
 
-function isPaginatedPayload<Item, Meta>(value: unknown): value is PaginatedPayload<Item, Meta> {
+function isPaginatedPayload<Item, Meta, Summary>(value: unknown): value is PaginatedPayload<Item, Meta, Summary> {
   if (typeof value !== 'object' || value === null) return false
   const payload = value as { data?: unknown }
   return payload.data === undefined || Array.isArray(payload.data)
@@ -85,8 +86,9 @@ export function createUsePaginatedApi<SwrConfig = Record<string, unknown>>(listC
     Item,
     CountData extends CountResponseShape = CountResponseShape,
     Meta = unknown,
+    Summary = undefined,
   >(
-    useSwrHook: PaginatedListHook<Params, Item, Meta, SwrConfig>,
+    useSwrHook: PaginatedListHook<Params, Item, Meta, SwrConfig, Summary>,
     initialParams: Params,
     useCountSwrHook?: PaginatedCountHook<Params, CountData, SwrConfig>,
   ) {
@@ -105,9 +107,11 @@ export function createUsePaginatedApi<SwrConfig = Record<string, unknown>>(listC
 
     const countHookResult = useCountSwrHook?.(countParams, listConfig ? { swr: listConfig } : undefined)
 
-    const payload = response?.status === 200 && isPaginatedPayload<Item, Meta>(response.data) ? response.data : null
+    const payload =
+      response?.status === 200 && isPaginatedPayload<Item, Meta, Summary>(response.data) ? response.data : null
     const listData = payload?.data ?? []
     const meta = payload?.meta
+    const summary = payload?.summary
 
     const countPayload =
       countHookResult?.data?.status === 200 && isCountPayload<CountData>(countHookResult.data.data)
@@ -133,6 +137,7 @@ export function createUsePaginatedApi<SwrConfig = Record<string, unknown>>(listC
     return {
       data: listData,
       meta,
+      summary,
       totalCount,
       countData,
       countLoading: Boolean(useCountSwrHook && !countHookResult?.data && !countHookResult?.error),

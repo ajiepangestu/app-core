@@ -18,3 +18,7 @@ export function createSessionCookieNames(prefix) {
         USER_INFO_COOKIE: `${clean}_user_info`,
     };
 }
+export function getDefaultSessionCookieNames() {
+    const slug = (process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app';
+    return createSessionCookieNames(slug);
+}
