@@ -7,12 +7,10 @@ export interface PaginatedQueryMeta {
   limit?: number
   total?: number
   total_pages?: number
-  [key: string]: unknown
 }
 
 export interface CountResponseShape {
   total?: number
-  [key: string]: unknown
 }
 
 type PaginatedPayload<Item, Meta extends PaginatedQueryMeta> = {
