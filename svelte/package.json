@@ -1,0 +1,61 @@
+{
+  "name": "@ajiepangestu/svelte-core",
+  "version": "0.13.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "appcore-check": "./bin/appcore-check.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./theme.css": "./dist/theme.css",
+    "./server/*": {
+      "types": "./dist/server/*.d.ts",
+      "default": "./dist/server/*.js"
+    },
+    "./data/*": {
+      "types": "./dist/data/*.d.ts",
+      "default": "./dist/data/*.js"
+    },
+    "./context/*": {
+      "types": "./dist/context/*.d.ts",
+      "svelte": "./dist/context/*.js",
+      "default": "./dist/context/*.js"
+    },
+    "./components/*": {
+      "types": "./dist/components/*.d.ts",
+      "svelte": "./dist/components/*.svelte"
+    },
+    "./pwa/*": {
+      "types": "./dist/pwa/*.d.ts",
+      "default": "./dist/pwa/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "scripts": {
+    "build": "svelte-package",
+    "check": "svelte-kit sync 2>/dev/null || true && svelte-check --fail-on-warnings",
+    "test": "pnpm build && node --test tests/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@ajiepangestu/web-core": "^0.13.0",
+    "@sveltejs/kit": "^3.0.0",
+    "svelte": "^5.50.0"
+  },
+  "devDependencies": {
+    "@ajiepangestu/web-core": "workspace:*",
+    "@sveltejs/kit": "^3.5.0",
+    "@sveltejs/package": "^3.0.0",
+    "@types/node": "^22.0.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.0"
+  }
+}

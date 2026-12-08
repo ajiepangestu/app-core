@@ -9,5 +9,6 @@ export type FetchWithAuthParams = Omit<RequestInit, 'body' | 'headers' | 'method
 export interface CreateFetchWithAuthOptions {
     csrfCookieName: string;
     loginPath?: string;
+    onUnauthorized?: () => void;
 }
-export declare function createFetchWithAuth({ csrfCookieName, loginPath }: CreateFetchWithAuthOptions): ({ url, method, params, body, headers, ...requestOptions }: FetchWithAuthParams) => Promise<Response>;
+export declare function createFetchWithAuth({ csrfCookieName, loginPath, onUnauthorized, }: CreateFetchWithAuthOptions): ({ url, method, params, body, headers, ...requestOptions }: FetchWithAuthParams) => Promise<Response>;

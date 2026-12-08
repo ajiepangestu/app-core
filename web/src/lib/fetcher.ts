@@ -1,5 +1,4 @@
 import { CSRF_HEADER, isSafeMethod, readCookie } from '../auth/sessionCookies.js'
-import { notifyUnauthorized } from './contextBridge.js'
 
 export type QueryPrimitive = string | number | boolean
 
@@ -14,9 +13,14 @@ export type FetchWithAuthParams = Omit<RequestInit, 'body' | 'headers' | 'method
 export interface CreateFetchWithAuthOptions {
   csrfCookieName: string
   loginPath?: string
+  onUnauthorized?: () => void
 }
 
-export function createFetchWithAuth({ csrfCookieName, loginPath = '/signin' }: CreateFetchWithAuthOptions) {
+export function createFetchWithAuth({
+  csrfCookieName,
+  loginPath = '/signin',
+  onUnauthorized,
+}: CreateFetchWithAuthOptions) {
   const redirectToLogin = () => {
     if (typeof window !== 'undefined') {
       window.location.href = loginPath
@@ -80,7 +84,7 @@ export function createFetchWithAuth({ csrfCookieName, loginPath = '/signin' }: C
       const response = await fetch(fullUrl, requestInit)
 
       if (response.status === 401) {
-        notifyUnauthorized()
+        onUnauthorized?.()
         setTimeout(() => redirectToLogin(), 100)
       }
 

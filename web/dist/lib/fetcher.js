@@ -1,6 +1,5 @@
 import { CSRF_HEADER, isSafeMethod, readCookie } from '../auth/sessionCookies.js';
-import { notifyUnauthorized } from './contextBridge.js';
-export function createFetchWithAuth({ csrfCookieName, loginPath = '/signin' }) {
+export function createFetchWithAuth({ csrfCookieName, loginPath = '/signin', onUnauthorized, }) {
     const redirectToLogin = () => {
         if (typeof window !== 'undefined') {
             window.location.href = loginPath;
@@ -55,7 +54,7 @@ export function createFetchWithAuth({ csrfCookieName, loginPath = '/signin' }) {
         try {
             const response = await fetch(fullUrl, requestInit);
             if (response.status === 401) {
-                notifyUnauthorized();
+                onUnauthorized?.();
                 setTimeout(() => redirectToLogin(), 100);
             }
             return response;

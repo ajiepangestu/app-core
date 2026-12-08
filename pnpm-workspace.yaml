@@ -1,0 +1,9 @@
+packages:
+  - 'web'
+  - 'svelte'
+
+allowBuilds:
+  esbuild: true
+
+onlyBuiltDependencies:
+  - esbuild
