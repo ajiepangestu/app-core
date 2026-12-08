@@ -20,7 +20,7 @@ export interface AuthProviderProps<TUser extends AuthUserShape = AuthUserShape> 
     children: React.ReactNode;
     initialUser?: TUser | null;
     userInfoCookieName: string;
-    storageKey: string;
+    storageKey?: string;
     sessionEndpoint?: string;
     sessionRequest: (method: 'POST' | 'DELETE', body?: unknown) => Promise<Response>;
     probeIntervalMs?: number;

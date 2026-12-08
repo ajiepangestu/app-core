@@ -27,7 +27,7 @@ function defaultIsValidUser(user) {
     return Boolean(user && typeof user === 'object' && 'role' in user && user.role);
 }
 const AuthContext = createContext(undefined);
-export function AuthProvider({ children, initialUser = null, userInfoCookieName, storageKey, sessionEndpoint = '/api/session', sessionRequest, probeIntervalMs = DEFAULT_SESSION_PROBE_INTERVAL_MS, isValidUser = (defaultIsValidUser), }) {
+export function AuthProvider({ children, initialUser = null, userInfoCookieName, storageKey = `${(process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app'}_auth_user`, sessionEndpoint = '/api/session', sessionRequest, probeIntervalMs = DEFAULT_SESSION_PROBE_INTERVAL_MS, isValidUser = (defaultIsValidUser), }) {
     const getInitialAuthState = () => {
         if (initialUser && isValidUser(initialUser)) {
             return {

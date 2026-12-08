@@ -9,7 +9,8 @@ const SidebarContext = createContext({
     isMobileOpen: false,
     setIsMobileOpen: () => { },
 });
-export const SidebarProvider = ({ children, storageKey = 'app_sidebar_collapsed', defaultCollapsed = false, }) => {
+const DEFAULT_SIDEBAR_STORAGE_KEY = `${(process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app'}_sidebar_collapsed`;
+export const SidebarProvider = ({ children, storageKey = DEFAULT_SIDEBAR_STORAGE_KEY, defaultCollapsed = false, }) => {
     const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
     const [isHovered, setIsHovered] = useState(false);
     const [isMobileOpen, setIsMobileOpen] = useState(false);
