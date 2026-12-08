@@ -16,6 +16,7 @@ export * from './utils/debounce.js';
 export * from './utils/deploymentRecovery.js';
 export * from './utils/device.js';
 export * from './utils/download.js';
+export * from './utils/dropdown.js';
 export * from './utils/formFocus.js';
 export * from './utils/imageCompressor.js';
 export * from './utils/navigation.js';

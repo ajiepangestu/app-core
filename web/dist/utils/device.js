@@ -1,4 +1,7 @@
-const DEFAULT_PUSH_DEVICE_ID_KEY = 'app_push_device_id';
+const ENV_APP_SLUG = typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_APP_SLUG?.trim()
+    ? process.env.NEXT_PUBLIC_APP_SLUG.trim()
+    : 'app';
+const DEFAULT_PUSH_DEVICE_ID_KEY = `${ENV_APP_SLUG}_push_device_id`;
 function getOrCreatePushDeviceId(storageKey) {
     if (typeof window === 'undefined')
         return '';
