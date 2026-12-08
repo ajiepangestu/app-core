@@ -27,6 +27,7 @@ export function createUsePaginatedApi(listConfig) {
         const payload = response?.status === 200 && isPaginatedPayload(response.data) ? response.data : null;
         const listData = payload?.data ?? [];
         const meta = payload?.meta;
+        const summary = payload?.summary;
         const countPayload = countHookResult?.data?.status === 200 && isCountPayload(countHookResult.data.data)
             ? countHookResult.data.data
             : null;
@@ -47,6 +48,7 @@ export function createUsePaginatedApi(listConfig) {
         return {
             data: listData,
             meta,
+            summary,
             totalCount,
             countData,
             countLoading: Boolean(useCountSwrHook && !countHookResult?.data && !countHookResult?.error),

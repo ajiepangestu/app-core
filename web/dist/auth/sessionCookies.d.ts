@@ -8,3 +8,4 @@ export interface SessionCookieNames {
     USER_INFO_COOKIE: string;
 }
 export declare function createSessionCookieNames(prefix: string): SessionCookieNames;
+export declare function getDefaultSessionCookieNames(): SessionCookieNames;

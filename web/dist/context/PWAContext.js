@@ -34,7 +34,8 @@ const encodeBase64 = (buffer) => {
         .map((val) => String.fromCharCode(val))
         .join(''));
 };
-export function PWAProvider({ children, vapidPublicKey, bannerDismissedKey = 'app_notif_banner_dismissed', deferredPromptWindowKey = '__app_deferred_prompt', swPath = '/sw.js', getDeviceMetadata, onRegisterSubscription, onUnregisterSubscription, }) {
+const DEFAULT_APP_SLUG = (process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app';
+export function PWAProvider({ children, vapidPublicKey, bannerDismissedKey = `${DEFAULT_APP_SLUG}_notif_banner_dismissed`, deferredPromptWindowKey = `__${DEFAULT_APP_SLUG}_deferred_prompt`, swPath = '/sw.js', getDeviceMetadata, onRegisterSubscription, onUnregisterSubscription, }) {
     const [deferredPrompt, setDeferredPrompt] = useState(null);
     const [isInstallable, setIsInstallable] = useState(false);
     const [isInstalled, setIsInstalled] = useState(false);
