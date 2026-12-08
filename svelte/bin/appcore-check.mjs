@@ -96,7 +96,12 @@ for (const file of files) {
       }
     }
     if (!rel.endsWith('.server.ts') && /\$lib\/api\/generated/.test(content)) {
-      errors.push(`[data-flow] ${rel} imports generated API client in client code (must stay in *.server.ts)`)
+      const nonTypeSchemaImports = lines.filter(
+        (l) => /\$lib\/api\/generated/.test(l) && !/^\s*import\s+type\b/.test(l),
+      )
+      if (nonTypeSchemaImports.length > 0) {
+        errors.push(`[data-flow] ${rel} imports generated API runtime in client code (must stay in *.server.ts)`)
+      }
     }
     if (/\bas\s+any\b/.test(content)) {
       errors.push(`[typing] ${rel} uses 'as any'`)
