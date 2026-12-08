@@ -2,23 +2,16 @@
 
 import { useCallback, useMemo, useState } from 'react'
 
-export interface PaginatedQueryMeta {
-  page?: number
-  limit?: number
-  total?: number
-  total_pages?: number
-}
-
 export interface CountResponseShape {
   total?: number
 }
 
-type PaginatedPayload<Item, Meta extends PaginatedQueryMeta> = {
+type PaginatedPayload<Item, Meta> = {
   data?: Item[]
   meta?: Meta
 }
 
-type ListResponse<Item, Meta extends PaginatedQueryMeta> =
+type ListResponse<Item, Meta> =
   | {
       status: 200
       data: PaginatedPayload<Item, Meta>
@@ -28,14 +21,14 @@ type ListResponse<Item, Meta extends PaginatedQueryMeta> =
       data: unknown
     }
 
-type ListHookResult<Item, Meta extends PaginatedQueryMeta> = {
+type ListHookResult<Item, Meta> = {
   data?: ListResponse<Item, Meta>
   isValidating: boolean
   error?: unknown
   mutate: () => Promise<unknown>
 }
 
-export type PaginatedListHook<Params extends object, Item, Meta extends PaginatedQueryMeta, SwrConfig> = (
+export type PaginatedListHook<Params extends object, Item, Meta, SwrConfig> = (
   params?: Params,
   options?: { swr?: SwrConfig },
 ) => ListHookResult<Item, Meta>
@@ -66,9 +59,7 @@ export type PaginatedCountHook<Params extends object, CountData, SwrConfig> = (
   options?: { swr?: SwrConfig },
 ) => CountHookResult<CountData>
 
-function isPaginatedPayload<Item, Meta extends PaginatedQueryMeta>(
-  value: unknown,
-): value is PaginatedPayload<Item, Meta> {
+function isPaginatedPayload<Item, Meta>(value: unknown): value is PaginatedPayload<Item, Meta> {
   if (typeof value !== 'object' || value === null) return false
   const payload = value as { data?: unknown }
   return payload.data === undefined || Array.isArray(payload.data)
@@ -93,7 +84,7 @@ export function createUsePaginatedApi<SwrConfig = Record<string, unknown>>(listC
     Params extends object,
     Item,
     CountData extends CountResponseShape = CountResponseShape,
-    Meta extends PaginatedQueryMeta = PaginatedQueryMeta,
+    Meta = unknown,
   >(
     useSwrHook: PaginatedListHook<Params, Item, Meta, SwrConfig>,
     initialParams: Params,
