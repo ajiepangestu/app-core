@@ -33,6 +33,6 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - `src/http/`: `problem.ts` (Next.js Problem Details response helpers)
 - `src/lib/`: `apiResponse.ts`, `contextBridge.ts`, `fetcher.ts`, `orvalFetcher.ts`, `reportError.ts`, `swrCache.ts`
 - `src/utils/`: `currency.ts`, `date.ts`, `debounce.ts`, `deploymentRecovery.ts`, `device.ts`, `download.ts`, `dropdown.ts`, `formFocus.ts`, `imageCompressor.ts`, `navigation.ts`, `string.ts`
-- Root exports (`src/`): `index.ts`, `rbac.ts`
+- Root exports (`src/`): `index.ts`, `rbac.ts`, `swrConfig.ts`
 - `tests/`: Unit tests for core helpers
 - `dist/`: Prebuilt ESM TypeScript output & `.d.ts` declarations
