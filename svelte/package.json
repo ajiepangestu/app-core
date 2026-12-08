@@ -26,9 +26,15 @@
       "svelte": "./dist/context/*.js",
       "default": "./dist/context/*.js"
     },
+    "./components/*.svelte": {
+      "types": "./dist/components/*.svelte.d.ts",
+      "svelte": "./dist/components/*.svelte",
+      "default": "./dist/components/*.svelte"
+    },
     "./components/*": {
-      "types": "./dist/components/*.d.ts",
-      "svelte": "./dist/components/*.svelte"
+      "types": "./dist/components/*.svelte.d.ts",
+      "svelte": "./dist/components/*.svelte",
+      "default": "./dist/components/*.svelte"
     },
     "./pwa/*": {
       "types": "./dist/pwa/*.d.ts",
