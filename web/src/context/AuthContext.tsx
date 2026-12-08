@@ -27,7 +27,7 @@ export interface AuthProviderProps<TUser extends AuthUserShape = AuthUserShape> 
   children: React.ReactNode
   initialUser?: TUser | null
   userInfoCookieName: string
-  storageKey: string
+  storageKey?: string
   sessionEndpoint?: string
   sessionRequest: (method: 'POST' | 'DELETE', body?: unknown) => Promise<Response>
   probeIntervalMs?: number
@@ -67,7 +67,7 @@ export function AuthProvider<TUser extends AuthUserShape = AuthUserShape>({
   children,
   initialUser = null,
   userInfoCookieName,
-  storageKey,
+  storageKey = `${(process.env.NEXT_PUBLIC_APP_SLUG || 'app').trim() || 'app'}_auth_user`,
   sessionEndpoint = '/api/session',
   sessionRequest,
   probeIntervalMs = DEFAULT_SESSION_PROBE_INTERVAL_MS,
