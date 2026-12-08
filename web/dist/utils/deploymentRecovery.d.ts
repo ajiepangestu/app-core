@@ -1,4 +1,4 @@
-export declare const CHUNK_RELOAD_STORAGE_KEY = "app_deployment_reload_at";
+export declare const CHUNK_RELOAD_STORAGE_KEY: string;
 export declare const CHUNK_RELOAD_COOLDOWN_MS = 15000;
 /**
  * Returns true when an error indicates stale or missing Next.js build assets

@@ -1,4 +1,8 @@
-export const CHUNK_RELOAD_STORAGE_KEY = 'app_deployment_reload_at'
+const ENV_APP_SLUG =
+  typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_APP_SLUG?.trim()
+    ? process.env.NEXT_PUBLIC_APP_SLUG.trim()
+    : 'app'
+export const CHUNK_RELOAD_STORAGE_KEY = `${ENV_APP_SLUG}_deployment_reload_at`
 export const CHUNK_RELOAD_COOLDOWN_MS = 15_000
 
 const CHUNK_ERROR_PATTERNS = [
