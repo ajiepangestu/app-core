@@ -1,5 +1,5 @@
-import type { NextRequest } from 'next/server'
-import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server.js'
+import { NextResponse } from 'next/server.js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 
@@ -141,7 +141,7 @@ export function createBffAuth(config: BffAuthConfig) {
 
   function buildRequestHeaders(request: NextRequest, accessToken?: string) {
     const headers = new Headers()
-    request.headers.forEach((value, key) => {
+    request.headers.forEach((value: string, key: string) => {
       if (!blockedRequestHeaders.has(key.toLowerCase())) headers.set(key, value)
     })
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
