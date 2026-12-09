@@ -22,8 +22,8 @@ func OpenGORM(databaseURL string) (*gorm.DB, error) {
 		if lastErr == nil {
 			sqlDB, err := db.DB()
 			if err == nil {
-				sqlDB.SetMaxOpenConns(50)
-				sqlDB.SetMaxIdleConns(15)
+				sqlDB.SetMaxOpenConns(25)
+				sqlDB.SetMaxIdleConns(5)
 				sqlDB.SetConnMaxLifetime(30 * time.Minute)
 				sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 
