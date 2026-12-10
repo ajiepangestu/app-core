@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server.js'
 import { getDefaultSessionCookieNames } from './sessionCookies.js'
 
-export interface AuthMiddlewareOptions {
+export interface AuthProxyOptions {
   accessTokenCookie?: string
   refreshTokenCookie?: string
   publicRoutes?: string[]
@@ -10,11 +10,11 @@ export interface AuthMiddlewareOptions {
   imgSrc?: string[]
 }
 
-export const AUTH_MIDDLEWARE_MATCHER = [
+export const AUTH_PROXY_MATCHER = [
   '/((?!api|_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|webp|gif|ico|txt|mp4|webm)).*)',
 ]
 
-export function createAuthMiddleware(options: AuthMiddlewareOptions = {}) {
+export function createAuthProxy(options: AuthProxyOptions = {}) {
   const defaults = getDefaultSessionCookieNames()
   const accessTokenCookie = options.accessTokenCookie ?? defaults.ACCESS_TOKEN_COOKIE
   const refreshTokenCookie = options.refreshTokenCookie ?? defaults.REFRESH_TOKEN_COOKIE
@@ -29,7 +29,7 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions = {}) {
     'https://tile.openstreetmap.org',
   ]
 
-  return function middleware(request: NextRequest) {
+  return function proxy(request: NextRequest) {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
       return new NextResponse('Method Not Allowed', { status: 405 })
     }
@@ -91,6 +91,3 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions = {}) {
     return response
   }
 }
-
-export const createAuthProxy = createAuthMiddleware
-export const AUTH_PROXY_MATCHER = AUTH_MIDDLEWARE_MATCHER
