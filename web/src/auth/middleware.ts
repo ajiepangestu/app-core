@@ -91,3 +91,6 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions = {}) {
     return response
   }
 }
+
+export const createAuthProxy = createAuthMiddleware
+export const AUTH_PROXY_MATCHER = AUTH_MIDDLEWARE_MATCHER
