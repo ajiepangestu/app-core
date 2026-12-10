@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server.js';
 import { getDefaultSessionCookieNames } from './sessionCookies.js';
-export const AUTH_MIDDLEWARE_MATCHER = [
+export const AUTH_PROXY_MATCHER = [
     '/((?!api|_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|webp|gif|ico|txt|mp4|webm)).*)',
 ];
-export function createAuthMiddleware(options = {}) {
+export function createAuthProxy(options = {}) {
     const defaults = getDefaultSessionCookieNames();
     const accessTokenCookie = options.accessTokenCookie ?? defaults.ACCESS_TOKEN_COOKIE;
     const refreshTokenCookie = options.refreshTokenCookie ?? defaults.REFRESH_TOKEN_COOKIE;
@@ -17,7 +17,7 @@ export function createAuthMiddleware(options = {}) {
         'https://*.tile.openstreetmap.org',
         'https://tile.openstreetmap.org',
     ];
-    return function middleware(request) {
+    return function proxy(request) {
         if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
             return new NextResponse('Method Not Allowed', { status: 405 });
         }
@@ -75,5 +75,3 @@ export function createAuthMiddleware(options = {}) {
         return response;
     };
 }
-export const createAuthProxy = createAuthMiddleware;
-export const AUTH_PROXY_MATCHER = AUTH_MIDDLEWARE_MATCHER;
