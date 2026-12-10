@@ -50,13 +50,31 @@ Keempat Go module saat ini menggunakan `go 1.26.0` dan `github.com/gofiber/fiber
 
 ---
 
-## 4. Daftar Perubahan File & Lokasi (Jika Upgrade Dilakukan)
+## 4. Temuan dari Infra & Nginx (`/code/deployment/conf/nginx/conf.d`)
+
+Pengecekan konfigurasi `webserver_nginx` dan Docker Swarm `UpdateConfig` menunjukkan beberapa hal yang sudah ditangani di layer infra:
+
+1. **Kompresi (`gzip`) sudah dihandle oleh Nginx (`performance.conf`)**
+   - Nginx mengaktifkan `gzip on`, `gzip_vary on`, `gzip_proxied any`, `gzip_comp_level 5`, `gzip_min_length 256` (termasuk `application/json`, tanpa file binary/media).
+   - Di `app-core/go/serverbase/serverbase.go`, Fiber juga memasang `compress.New(compress.Config{Level: compress.LevelBestSpeed})` secara global.
+   - **Peluang optimasi kode:** middleware `compress.New` di `serverbase.go` bisa dipertimbangkan untuk **dihapus** agar kompresi cukup dilakukan sekali di Nginx (menghemat CPU container Go sekaligus otomatis tidak mengompresi `/media/*`), *atau* dibiarkan jika tetap ingin kompresi tersedia saat hit langsung tanpa Nginx.
+2. **Routing `/media/*` tetap lewat Go (`api.*.com.conf`)**
+   - `api.sanautocars.com.conf`, `api.putrajayaps.com.conf`, dan `api.kingmobilindo.com.conf` mem-`proxy_pass` seluruh `/` ke upstream `*_api` (karena `/media/*` diproteksi JWT). Jadi perilaku `AllowSymlinksOutsideRoot: false` di Fiber `v3.7.0` tetap berlaku.
+3. **Keepalive Nginx → Go (`performance.conf`)**
+   - Upstream Nginx memakai `keepalive 32`, `keepalive_requests 1000`, `keepalive_timeout 60s` dengan `proxy_http_version 1.1`. Ini selaras dengan perbaikan keep-alive & *graceful shutdown* di `fasthttp v1.75.0`–`v1.78.0`.
+4. **Zero-Downtime Deploy (`UpdateConfig` Docker Swarm)**
+   - Service API memakai `Order: "start-first"` (`Parallelism: 1`, `FailureAction: "rollback"`). Container baru naik dan lolos healthcheck sebelum container lama dimatikan, sehingga deploy upgrade nanti **zero downtime**.
+
+---
+
+## 5. Daftar Perubahan File & Lokasi (Jika Upgrade Dilakukan)
 
 ### Tahap 1 — `app-core` (`ajiepangestu/app-core`)
 1. **`go/go.mod`**
    - Bump `github.com/gofiber/fiber/v3` dari `v3.4.0` → `v3.7.0` (lalu `go mod tidy` di CachyOS, otomatis memperbarui `go/go.sum`).
-2. **`go/serverbase/serverbase.go`** (di fungsi `NewApp`, sekitar baris `87–99`)
+2. **`go/serverbase/serverbase.go`** (di fungsi `NewApp`, sekitar baris `87–102`)
    - Tambahkan `DisableFlashMessages: true` pada `fiber.Config` untuk melewati scanning cookie `fiber_flash` di setiap request API stateless.
+   - *(Opsional)* Pertimbangkan menghapus `compress.New(...)` karena `gzip` sudah dihandle oleh Nginx (`performance.conf`).
 3. **Tag & release versi baru `github.com/ajiepangestu/app-core/go`** (saat ini `v0.12.6`).
 
 ### Tahap 2 — `sanautocars`, `putrajaya`, `kingmobilindo`
