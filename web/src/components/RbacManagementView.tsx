@@ -193,8 +193,8 @@ export function RbacManagementView({
       {activeRole && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           {/* Role selector: compact horizontal pills on mobile/tablet, sidebar on desktop */}
-          <div className="lg:col-span-4 xl:col-span-3">
-            <div className="rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900">
+          <div className="min-w-0 lg:col-span-4 xl:col-span-3">
+            <div className="min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900">
               <div className="mb-2">
                 <label className="sr-only" htmlFor="rbac-role-search">
                   Cari role
@@ -208,7 +208,7 @@ export function RbacManagementView({
                   className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
+              <div className="flex w-full max-w-full gap-1.5 overflow-x-auto pb-1 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
                 {filteredRoles.map((role) => {
                   const isSelected = role.name === activeRole.name
                   const permCount = countRolePermissions(role)
@@ -235,7 +235,7 @@ export function RbacManagementView({
             </div>
           </div>
 
-          <div className="lg:col-span-8 xl:col-span-9">
+          <div className="min-w-0 lg:col-span-8 xl:col-span-9">
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
               <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -366,15 +366,15 @@ export function RbacManagementView({
                       return (
                         <div key={mod.name} className="space-y-2 p-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-semibold text-gray-900 dark:text-white">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-xs font-semibold text-gray-900 dark:text-white">
                                 {modLabel}
                               </span>
-                              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                              <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                                 {activeCount}/{mod.actions.length}
                               </span>
                             </div>
-                            <label className="inline-flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+                            <label className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400">
                               <span>Semua</span>
                               <TriStateCheckbox
                                 ariaLabel={`Pilih semua aksi di modul ${modLabel}`}
