@@ -418,7 +418,7 @@ export function RbacManagementView({
                           )}
 
                           {extraActions.length > 0 && (
-                            <div className="space-y-1.5 border-l-2 border-gray-200 pl-2.5 pt-0.5 dark:border-gray-700">
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
                               {extraActions.map((act) => {
                                 const allowed = roleActions.includes(act)
                                 const actLabel = actionLabels[act] ?? formatIdentifier(act)
@@ -427,28 +427,20 @@ export function RbacManagementView({
                                 return (
                                   <label
                                     key={act}
-                                    className={`flex items-start gap-2 py-0.5 text-[11px] text-gray-700 dark:text-gray-300 ${
-                                      isEditable ? 'cursor-pointer' : ''
+                                    title={desc}
+                                    className={`inline-flex items-center gap-1.5 rounded-md border border-gray-200/80 bg-white px-2 py-1 text-[11px] font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-200 ${
+                                      isEditable ? 'cursor-pointer active:bg-gray-50 dark:active:bg-gray-800' : ''
                                     }`}
                                   >
-                                    <span className="mt-0.5 shrink-0">
-                                      <TriStateCheckbox
-                                        ariaLabel={`${modLabel} - ${actLabel}`}
-                                        checked={allowed}
-                                        disabled={!isEditable}
-                                        onChange={(next) =>
-                                          onTogglePermission?.(activeRole.name, mod.name, act, next)
-                                        }
-                                      />
-                                    </span>
-                                    <span className="min-w-0 leading-tight">
-                                      <span className="font-medium">{actLabel}</span>
-                                      {desc && (
-                                        <span className="block text-[10px] text-gray-500 dark:text-gray-400">
-                                          {desc}
-                                        </span>
-                                      )}
-                                    </span>
+                                    <TriStateCheckbox
+                                      ariaLabel={`${modLabel} - ${actLabel}`}
+                                      checked={allowed}
+                                      disabled={!isEditable}
+                                      onChange={(next) =>
+                                        onTogglePermission?.(activeRole.name, mod.name, act, next)
+                                      }
+                                    />
+                                    <span>{actLabel}</span>
                                   </label>
                                 )
                               })}
@@ -552,9 +544,9 @@ export function RbacManagementView({
                               </tr>
 
                               {extraActions.length > 0 && (
-                                <tr className="bg-gray-50/35 dark:bg-gray-800/15">
-                                  <td colSpan={6} className="pb-2 pl-6 pr-3 pt-1">
-                                    <div className="flex flex-wrap gap-x-5 gap-y-1.5 border-l-2 border-gray-200 pl-3 dark:border-gray-700">
+                                <tr className="bg-gray-50/50 dark:bg-gray-800/20">
+                                  <td colSpan={6} className="pb-2 pl-6 pr-3 pt-1.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
                                       {extraActions.map((act) => {
                                         const allowed = roleActions.includes(act)
                                         const actLabel = actionLabels[act] ?? formatIdentifier(act)
@@ -565,33 +557,24 @@ export function RbacManagementView({
                                           <label
                                             key={`${mod.name}-extra-${act}`}
                                             title={desc}
-                                            className={`inline-flex items-start gap-2 text-[11px] text-gray-700 dark:text-gray-300 ${
-                                              isEditable ? 'cursor-pointer' : ''
+                                            className={`inline-flex items-center gap-1.5 rounded-md border border-gray-200/80 bg-white px-2 py-1 text-[11px] font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-200 ${
+                                              isEditable ? 'cursor-pointer hover:border-gray-300 dark:hover:border-gray-600' : ''
                                             }`}
                                           >
-                                            <span className="mt-0.5 shrink-0">
-                                              <TriStateCheckbox
-                                                ariaLabel={`${modLabel} - ${actLabel}`}
-                                                checked={allowed}
-                                                disabled={!isEditable}
-                                                onChange={(next) =>
-                                                  onTogglePermission?.(
-                                                    activeRole.name,
-                                                    mod.name,
-                                                    act,
-                                                    next,
-                                                  )
-                                                }
-                                              />
-                                            </span>
-                                            <span className="leading-tight">
-                                              <span className="font-medium">{actLabel}</span>
-                                              {desc && (
-                                                <span className="block text-[10px] text-gray-400 dark:text-gray-500">
-                                                  {desc}
-                                                </span>
-                                              )}
-                                            </span>
+                                            <TriStateCheckbox
+                                              ariaLabel={`${modLabel} - ${actLabel}`}
+                                              checked={allowed}
+                                              disabled={!isEditable}
+                                              onChange={(next) =>
+                                                onTogglePermission?.(
+                                                  activeRole.name,
+                                                  mod.name,
+                                                  act,
+                                                  next,
+                                                )
+                                              }
+                                            />
+                                            <span>{actLabel}</span>
                                           </label>
                                         )
                                       })}
