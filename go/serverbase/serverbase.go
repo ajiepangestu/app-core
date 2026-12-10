@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
 	recoverer "github.com/gofiber/fiber/v3/middleware/recover"
@@ -85,21 +84,21 @@ func NewApp(opts Options) *fiber.App {
 
 	trustProxy, proxyHeader, trustProxyConfig := TrustedProxySettings(opts.TrustedProxies)
 	app := fiber.New(fiber.Config{
-		AppName:            opts.AppName,
-		BodyLimit:          bodyLimit,
-		ReadTimeout:        readTimeout,
-		WriteTimeout:       writeTimeout,
-		IdleTimeout:        idleTimeout,
-		TrustProxy:         trustProxy,
-		ProxyHeader:        proxyHeader,
-		TrustProxyConfig:   trustProxyConfig,
-		EnableIPValidation: true,
-		StructValidator:    opts.StructValidator,
-		ErrorHandler:       problem.NewHandler(logger),
+		AppName:              opts.AppName,
+		BodyLimit:            bodyLimit,
+		ReadTimeout:          readTimeout,
+		WriteTimeout:         writeTimeout,
+		IdleTimeout:          idleTimeout,
+		TrustProxy:           trustProxy,
+		ProxyHeader:          proxyHeader,
+		TrustProxyConfig:     trustProxyConfig,
+		EnableIPValidation:   true,
+		DisableFlashMessages: true,
+		StructValidator:      opts.StructValidator,
+		ErrorHandler:         problem.NewHandler(logger),
 	})
 
 	app.Use(recoverer.New(recoverer.Config{EnableStackTrace: false}))
-	app.Use(compress.New(compress.Config{Level: compress.LevelBestSpeed}))
 	app.Use(platformmw.LimitInboundRequestID)
 	app.Use(requestid.New())
 	app.Use(cors.New(cors.Config{
