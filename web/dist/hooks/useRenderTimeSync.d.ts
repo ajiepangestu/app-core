@@ -1,0 +1,16 @@
+export interface UseRenderTimeSyncParams {
+    /** Values that determine when synchronization must run again. */
+    dependencies: readonly unknown[];
+    /** Allows callers to record dependency changes without synchronizing while closed or inactive. */
+    isEnabled?: boolean;
+    /** Synchronize local state during the current render pass. */
+    onSync: () => void;
+}
+/**
+ * Runs render-time synchronization on the initial mount and whenever dependencies change.
+ *
+ * This replaces the initialization guarantee of a mount effect without relying on an
+ * undefined sentinel. The enabled state is tracked as part of the snapshot, so moving
+ * from disabled to enabled also triggers synchronization.
+ */
+export declare function useRenderTimeSync({ dependencies, isEnabled, onSync, }: UseRenderTimeSyncParams): void;
