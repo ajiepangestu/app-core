@@ -29,7 +29,7 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - `src/auth/`: `bff.ts` (`createBffAuth`), `csrf.ts`, `middleware.ts` (`createAuthMiddleware`), `sessionClient.ts`, `sessionCookies.ts` (supports `NEXT_PUBLIC_APP_SLUG` via `getDefaultSessionCookieNames`)
 - `src/components/`: `ErrorBoundary.tsx`, `GridShape.tsx`, `LoadingModal.tsx`, `LoadingOverlay.tsx`, `RbacManagementView.tsx`
 - `src/context/`: `AlertContext.tsx`, `AuthContext.tsx`, `LoadingContext.tsx`, `PWAContext.tsx`, `SidebarContext.tsx` (uses `NEXT_PUBLIC_APP_SLUG` for default storage/prompt keys)
-- `src/hooks/`: `useDelayedLoading.ts`, `useDropdownOptions.ts`, `useOnSearch.ts`, `usePaginatedApi.ts`, `useProtectedMediaUrl.ts`, `useRbacManageAccess.ts`, `useTableInitialLoad.ts`, `useUserInfoSingleton.ts`
+- `src/hooks/`: `useDelayedLoading.ts`, `useDropdownOptions.ts`, `useOnSearch.ts`, `usePaginatedApi.ts`, `useProtectedMediaUrl.ts`, `useRenderTimeSync.ts`, `useRbacManageAccess.ts`, `useTableInitialLoad.ts`, `useUserInfoSingleton.ts`
 - `src/http/`: `problem.ts` (Next.js Problem Details response helpers)
 - `src/lib/`: `apiResponse.ts`, `contextBridge.ts`, `fetcher.ts`, `orvalFetcher.ts`, `reportError.ts`, `swrCache.ts`
 - `src/utils/`: `currency.ts`, `date.ts`, `debounce.ts`, `deploymentRecovery.ts`, `device.ts`, `download.ts`, `dropdown.ts`, `formFocus.ts`, `imageCompressor.ts`, `navigation.ts`, `string.ts`
