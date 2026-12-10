@@ -112,6 +112,7 @@ export function RbacManagementView({
   const [selectedRoleName, setSelectedRoleName] = useState<string>('')
   const [roleSearch, setRoleSearch] = useState('')
   const [moduleSearch, setModuleSearch] = useState('')
+  const [activeTab, setActiveTab] = useState<'permissions' | 'scopes'>('permissions')
 
   const roles = useMemo(() => snapshot?.roles ?? [], [snapshot])
   const modules = useMemo(() => snapshot?.modules ?? [], [snapshot])
@@ -119,6 +120,10 @@ export function RbacManagementView({
 
   const totalActionsCount = useMemo(
     () => modules.reduce((sum, mod) => sum + mod.actions.length, 0),
+    [modules],
+  )
+  const hasAnyScopes = useMemo(
+    () => modules.some((mod) => (mod.scopes?.length ?? 0) > 0),
     [modules],
   )
 
@@ -135,6 +140,11 @@ export function RbacManagementView({
     if (roles.length === 0) return null
     return roles.find((r) => r.name === selectedRoleName) ?? roles[0]
   }, [roles, selectedRoleName])
+
+  const activeScopesCount = useMemo(() => {
+    if (!activeRole?.scopes) return 0
+    return Object.values(activeRole.scopes).reduce((sum, scopes) => sum + scopes.length, 0)
+  }, [activeRole])
 
   const filteredModules = useMemo(() => {
     const query = moduleSearch.trim().toLowerCase()
@@ -153,6 +163,12 @@ export function RbacManagementView({
       })
     })
   }, [actionLabels, moduleLabels, moduleSearch, modules, scopeLabels])
+
+  const modulesWithScopes = useMemo(
+    () => filteredModules.filter((mod) => (mod.scopes?.length ?? 0) > 0),
+    [filteredModules],
+  )
+  const currentTab = hasAnyScopes ? activeTab : 'permissions'
 
   if (isLoading) {
     return (
@@ -221,25 +237,115 @@ export function RbacManagementView({
 
           <div className="lg:col-span-8 xl:col-span-9">
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex flex-col gap-2 border-b border-gray-100 px-3 py-2 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
-                <div className="flex items-baseline justify-between gap-2 sm:block">
-                  <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
-                    {roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name)}
-                  </h2>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {countRolePermissions(activeRole)} dari {totalActionsCount} izin aktif
-                  </p>
+              <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-baseline justify-between gap-2 sm:block">
+                    <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+                      {roleLabels[activeRole.name] ?? formatIdentifier(activeRole.name)}
+                    </h2>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {countRolePermissions(activeRole)} dari {totalActionsCount} izin aktif
+                      {hasAnyScopes && activeScopesCount > 0
+                        ? ` · ${activeScopesCount} batasan data`
+                        : ''}
+                    </p>
+                  </div>
+                  <input
+                    type="text"
+                    value={moduleSearch}
+                    onChange={(e) => setModuleSearch(e.target.value)}
+                    placeholder="Cari modul..."
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-52 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  />
                 </div>
-                <input
-                  type="text"
-                  value={moduleSearch}
-                  onChange={(e) => setModuleSearch(e.target.value)}
-                  placeholder="Cari modul..."
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-900 outline-none focus:border-brand-500 sm:w-52 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                />
+
+                {hasAnyScopes && (
+                  <div className="mt-2 flex items-center gap-1 border-t border-gray-100 pt-2 dark:border-gray-800">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('permissions')}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        currentTab === 'permissions'
+                          ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30'
+                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      Hak Akses
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('scopes')}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        currentTab === 'scopes'
+                          ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30'
+                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      <span>Batasan Data</span>
+                      {activeScopesCount > 0 && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                          {activeScopesCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {filteredModules.length === 0 ? (
+              {currentTab === 'scopes' ? (
+                modulesWithScopes.length === 0 ? (
+                  <div className="px-3 py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                    Tidak ada batasan data yang cocok.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                    {modulesWithScopes.map((mod) => {
+                      const modLabel = moduleLabels[mod.name] ?? formatIdentifier(mod.name)
+                      const roleScopes = activeRole.scopes?.[mod.name] ?? []
+                      return (mod.scopes ?? []).map((scope) => {
+                        const enabled = roleScopes.includes(scope)
+                        const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope)
+                        const scopeDesc =
+                          scopeDescriptions[`${mod.name}.${scope}`] ?? scopeDescriptions[scope]
+                        return (
+                          <label
+                            key={`${mod.name}-${scope}`}
+                            className={`flex items-start justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/30 ${
+                              onToggleScope ? 'cursor-pointer' : ''
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                  {modLabel}
+                                </span>
+                                <span className="text-xs font-medium text-gray-900 dark:text-white">
+                                  {scopeLabel}
+                                </span>
+                              </div>
+                              {scopeDesc && (
+                                <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
+                                  {scopeDesc}
+                                </p>
+                              )}
+                            </div>
+                            <span className="mt-0.5 shrink-0">
+                              <TriStateCheckbox
+                                ariaLabel={`${modLabel} - RLS ${scopeLabel}`}
+                                checked={enabled}
+                                disabled={!onToggleScope}
+                                onChange={(next) =>
+                                  onToggleScope?.(activeRole.name, mod.name, scope, next)
+                                }
+                              />
+                            </span>
+                          </label>
+                        )
+                      })
+                    })}
+                  </div>
+                )
+              ) : filteredModules.length === 0 ? (
                 <div className="px-3 py-6 text-center text-xs text-gray-500 dark:text-gray-400">
                   Tidak ada modul yang cocok.
                 </div>
@@ -249,8 +355,6 @@ export function RbacManagementView({
                   <div className="divide-y divide-gray-100 md:hidden dark:divide-gray-800">
                     {filteredModules.map((mod) => {
                       const roleActions = activeRole.permissions[mod.name] ?? []
-                      const roleScopes = activeRole.scopes?.[mod.name] ?? []
-                      const modScopes = mod.scopes ?? []
                       const extraActions = mod.actions.filter(
                         (a) => !(CRUD_ACTIONS as readonly string[]).includes(a),
                       )
@@ -354,50 +458,6 @@ export function RbacManagementView({
                               </div>
                             </div>
                           )}
-
-                          {modScopes.length > 0 && (
-                            <div className="rounded-lg border border-amber-200/70 bg-amber-50/70 px-2.5 py-1.5 dark:border-amber-500/20 dark:bg-amber-500/10">
-                              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                                Batasan Data (RLS)
-                              </div>
-                              <div className="divide-y divide-amber-200/50 dark:divide-amber-500/15">
-                                {modScopes.map((scope) => {
-                                  const enabled = roleScopes.includes(scope)
-                                  const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope)
-                                  const scopeDesc =
-                                    scopeDescriptions[`${mod.name}.${scope}`] ??
-                                    scopeDescriptions[scope]
-                                  return (
-                                    <label
-                                      key={scope}
-                                      className={`flex items-start justify-between gap-2 py-1 text-[11px] text-amber-900 dark:text-amber-200 ${
-                                        onToggleScope ? 'cursor-pointer' : ''
-                                      }`}
-                                    >
-                                      <span className="leading-tight">
-                                        <span className="font-medium">{scopeLabel}</span>
-                                        {scopeDesc && (
-                                          <span className="block text-[10px] text-amber-700/80 dark:text-amber-300/75">
-                                            {scopeDesc}
-                                          </span>
-                                        )}
-                                      </span>
-                                      <span className="mt-0.5 shrink-0">
-                                        <TriStateCheckbox
-                                          ariaLabel={`${modLabel} - RLS ${scopeLabel}`}
-                                          checked={enabled}
-                                          disabled={!onToggleScope}
-                                          onChange={(next) =>
-                                            onToggleScope?.(activeRole.name, mod.name, scope, next)
-                                          }
-                                        />
-                                      </span>
-                                    </label>
-                                  )
-                                })}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       )
                     })}
@@ -420,8 +480,6 @@ export function RbacManagementView({
                       <tbody>
                         {filteredModules.map((mod, modIndex) => {
                           const roleActions = activeRole.permissions[mod.name] ?? []
-                          const roleScopes = activeRole.scopes?.[mod.name] ?? []
-                          const modScopes = mod.scopes ?? []
                           const extraActions = mod.actions.filter(
                             (a) => !(CRUD_ACTIONS as readonly string[]).includes(a),
                           )
@@ -534,53 +592,6 @@ export function RbacManagementView({
                                               activeRole.name,
                                               mod.name,
                                               act,
-                                              next,
-                                            )
-                                          }
-                                        />
-                                      </div>
-                                    </td>
-                                  </tr>
-                                )
-                              })}
-
-                              {modScopes.map((scope) => {
-                                const enabled = roleScopes.includes(scope)
-                                const scopeLabel = scopeLabels[scope] ?? formatIdentifier(scope)
-                                const scopeDesc =
-                                  scopeDescriptions[`${mod.name}.${scope}`] ??
-                                  scopeDescriptions[scope]
-                                return (
-                                  <tr
-                                    key={`${mod.name}-scope-${scope}`}
-                                    className="bg-amber-50/35 hover:bg-amber-50/60 dark:bg-amber-500/5 dark:hover:bg-amber-500/10"
-                                  >
-                                    <td colSpan={5} className="py-1 pl-6 pr-3">
-                                      <div className="flex items-center gap-2 border-l-2 border-amber-300 pl-2.5 dark:border-amber-500/40">
-                                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                                          RLS
-                                        </span>
-                                        <span className="text-[11px] font-medium text-amber-900 dark:text-amber-200">
-                                          {scopeLabel}
-                                        </span>
-                                        {scopeDesc && (
-                                          <span className="text-[10px] text-amber-700/80 dark:text-amber-300/70">
-                                            — {scopeDesc}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="px-2 py-1 text-center">
-                                      <div className="inline-flex items-center justify-center">
-                                        <TriStateCheckbox
-                                          ariaLabel={`${modLabel} - RLS ${scopeLabel}`}
-                                          checked={enabled}
-                                          disabled={!onToggleScope}
-                                          onChange={(next) =>
-                                            onToggleScope?.(
-                                              activeRole.name,
-                                              mod.name,
-                                              scope,
                                               next,
                                             )
                                           }
