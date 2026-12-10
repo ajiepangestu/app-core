@@ -12,6 +12,8 @@ export interface UseRenderTimeSyncParams {
   dependencies: readonly unknown[]
   /** Allows callers to record dependency changes without synchronizing while closed or inactive. */
   isEnabled?: boolean
+  /** Set to false when synchronization must only run for changes after the initial render. */
+  isInitialSyncEnabled?: boolean
   /** Synchronize local state during the current render pass. */
   onSync: () => void
 }
@@ -29,14 +31,23 @@ function areDependenciesEqual(
  *
  * This replaces the initialization guarantee of a mount effect without relying on an
  * undefined sentinel. The enabled state is tracked as part of the snapshot, so moving
- * from disabled to enabled also triggers synchronization.
+ * from disabled to enabled also triggers synchronization. Set isInitialSyncEnabled to
+ * false for change-only synchronization that must preserve the initial render as-is.
  */
 export function useRenderTimeSync({
   dependencies,
   isEnabled = true,
+  isInitialSyncEnabled = true,
   onSync,
 }: UseRenderTimeSyncParams): void {
-  const [previousSnapshot, setPreviousSnapshot] = useState<RenderTimeSyncSnapshot | null>(null)
+  const [previousSnapshot, setPreviousSnapshot] = useState<RenderTimeSyncSnapshot | null>(() =>
+    isInitialSyncEnabled
+      ? null
+      : {
+          dependencies: [...dependencies],
+          isEnabled,
+        },
+  )
 
   const isSynchronizationRequired =
     previousSnapshot === null ||
