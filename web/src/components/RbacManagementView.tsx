@@ -388,35 +388,34 @@ export function RbacManagementView({
                             </label>
                           </div>
 
-                          <div className="grid grid-cols-4 gap-1.5 rounded-lg bg-gray-50/80 p-1.5 dark:bg-gray-800/40">
-                            {CRUD_ACTIONS.map((crud) => {
-                              const supported = mod.actions.includes(crud)
-                              const crudLabel = actionLabels[crud] ?? DEFAULT_CRUD_LABELS[crud]
-                              const allowed = roleActions.includes(crud)
-                              return (
-                                <div
-                                  key={crud}
-                                  className="flex flex-col items-center justify-center gap-1 py-0.5"
-                                >
-                                  <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-                                    {crudLabel}
-                                  </span>
-                                  {supported ? (
-                                    <TriStateCheckbox
-                                      ariaLabel={`${modLabel} - ${crudLabel}`}
-                                      checked={allowed}
-                                      disabled={!isEditable}
-                                      onChange={(next) =>
-                                        onTogglePermission?.(activeRole.name, mod.name, crud, next)
-                                      }
-                                    />
-                                  ) : (
-                                    <span className="text-[11px] text-gray-300 dark:text-gray-700">—</span>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
+                          {CRUD_ACTIONS.some((crud) => mod.actions.includes(crud)) && (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {CRUD_ACTIONS.filter((crud) => mod.actions.includes(crud)).map(
+                                (crud) => {
+                                  const crudLabel = actionLabels[crud] ?? DEFAULT_CRUD_LABELS[crud]
+                                  const allowed = roleActions.includes(crud)
+                                  return (
+                                    <label
+                                      key={crud}
+                                      className={`flex items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50/80 px-2.5 py-1.5 text-[11px] text-gray-700 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-300 ${
+                                        isEditable ? 'cursor-pointer active:bg-gray-100 dark:active:bg-gray-800' : ''
+                                      }`}
+                                    >
+                                      <span className="truncate font-medium">{crudLabel}</span>
+                                      <TriStateCheckbox
+                                        ariaLabel={`${modLabel} - ${crudLabel}`}
+                                        checked={allowed}
+                                        disabled={!isEditable}
+                                        onChange={(next) =>
+                                          onTogglePermission?.(activeRole.name, mod.name, crud, next)
+                                        }
+                                      />
+                                    </label>
+                                  )
+                                },
+                              )}
+                            </div>
+                          )}
 
                           {extraActions.length > 0 && (
                             <div className="divide-y divide-gray-100 border-t border-dashed border-gray-200/80 pt-1 dark:divide-gray-800/70 dark:border-gray-800">
