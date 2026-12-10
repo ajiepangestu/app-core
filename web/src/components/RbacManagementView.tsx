@@ -419,24 +419,22 @@ export function RbacManagementView({
                           </div>
 
                           {extraActions.length > 0 && (
-                            <div className="rounded-lg border border-gray-100 bg-gray-50/60 px-2.5 py-1.5 dark:border-gray-800 dark:bg-gray-800/30">
-                              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                                Izin Khusus
-                              </div>
-                              <div className="divide-y divide-gray-100 dark:divide-gray-800/70">
-                                {extraActions.map((act) => {
-                                  const allowed = roleActions.includes(act)
-                                  const actLabel = actionLabels[act] ?? formatIdentifier(act)
-                                  const desc =
-                                    actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act]
-                                  return (
-                                    <label
-                                      key={act}
-                                      className={`flex items-center justify-between gap-2 py-1 text-[11px] text-gray-700 dark:text-gray-300 ${
-                                        isEditable ? 'cursor-pointer' : ''
-                                      }`}
-                                    >
-                                      <span className="leading-tight">
+                            <div className="divide-y divide-gray-100 border-t border-dashed border-gray-200/80 pt-1 dark:divide-gray-800/70 dark:border-gray-800">
+                              {extraActions.map((act) => {
+                                const allowed = roleActions.includes(act)
+                                const actLabel = actionLabels[act] ?? formatIdentifier(act)
+                                const desc =
+                                  actionDescriptions[`${mod.name}.${act}`] ?? actionDescriptions[act]
+                                return (
+                                  <label
+                                    key={act}
+                                    className={`flex items-center justify-between gap-2 py-1 text-[11px] text-gray-700 dark:text-gray-300 ${
+                                      isEditable ? 'cursor-pointer' : ''
+                                    }`}
+                                  >
+                                    <span className="flex min-w-0 items-start gap-1.5 leading-tight">
+                                      <span className="text-gray-400 dark:text-gray-500">↳</span>
+                                      <span className="min-w-0">
                                         <span className="font-medium">{actLabel}</span>
                                         {desc && (
                                           <span className="block text-[10px] text-gray-500 dark:text-gray-400">
@@ -444,18 +442,18 @@ export function RbacManagementView({
                                           </span>
                                         )}
                                       </span>
-                                      <TriStateCheckbox
-                                        ariaLabel={`${modLabel} - ${actLabel}`}
-                                        checked={allowed}
-                                        disabled={!isEditable}
-                                        onChange={(next) =>
-                                          onTogglePermission?.(activeRole.name, mod.name, act, next)
-                                        }
-                                      />
-                                    </label>
-                                  )
-                                })}
-                              </div>
+                                    </span>
+                                    <TriStateCheckbox
+                                      ariaLabel={`${modLabel} - ${actLabel}`}
+                                      checked={allowed}
+                                      disabled={!isEditable}
+                                      onChange={(next) =>
+                                        onTogglePermission?.(activeRole.name, mod.name, act, next)
+                                      }
+                                    />
+                                  </label>
+                                )
+                              })}
                             </div>
                           )}
                         </div>
@@ -564,24 +562,26 @@ export function RbacManagementView({
                                 return (
                                   <tr
                                     key={`${mod.name}-extra-${act}`}
-                                    className="bg-gray-50/40 hover:bg-gray-50/80 dark:bg-gray-800/20 dark:hover:bg-gray-800/35"
+                                    className="border-t border-dashed border-gray-100 bg-gray-50/30 hover:bg-gray-50/70 dark:border-gray-800/60 dark:bg-gray-800/15 dark:hover:bg-gray-800/30"
                                   >
-                                    <td colSpan={5} className="py-1 pl-6 pr-3">
-                                      <div className="flex items-center gap-2 border-l-2 border-gray-200 pl-2.5 dark:border-gray-700">
-                                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                                          Khusus
+                                    <td colSpan={5} className="py-1.5 pl-6 pr-3">
+                                      <div className="flex items-start gap-1.5">
+                                        <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                                          ↳
                                         </span>
-                                        <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300">
-                                          {actLabel}
-                                        </span>
-                                        {desc && (
-                                          <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                                            — {desc}
+                                        <div className="min-w-0">
+                                          <span className="text-[11px] font-medium text-gray-700 dark:text-gray-300">
+                                            {actLabel}
                                           </span>
-                                        )}
+                                          {desc && (
+                                            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                                              {desc}
+                                            </p>
+                                          )}
+                                        </div>
                                       </div>
                                     </td>
-                                    <td className="px-2 py-1 text-center">
+                                    <td className="px-2 py-1.5 text-center">
                                       <div className="inline-flex items-center justify-center">
                                         <TriStateCheckbox
                                           ariaLabel={`${modLabel} - ${actLabel}`}
