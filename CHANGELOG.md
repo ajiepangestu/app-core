@@ -4,6 +4,47 @@ All notable changes to `app-core` are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure.
 
+## [0.15.0] - 2026-12-11
+
+### Added
+
+- `createProblemTranslator()` (`web/src/http/problemTranslator.ts`) — a
+  domain-neutral translator for RFC 9457 Problem Details. Applications supply
+  message catalogs keyed by `code`, and optional violation messages keyed by
+  `${code}.${field}` or `${code}.${violationCode}`.
+- `useAsyncAction()` (`web/src/hooks/useAsyncAction.ts`) — pending-state wrapper
+  for async actions with concurrency protection and optional `onError`.
+- `useFileDownload()` (`web/src/hooks/useFileDownload.ts`) — serialized file
+  downloads with an active-key state for per-row spinners.
+- `saveDownloadResponse()` (`web/src/utils/download.ts`) — saves an
+  Orval-style binary response after validating its HTTP status.
+- `createFieldDiffFormatter()` (`web/src/utils/fieldDiff.ts`) — reusable field
+  labels, value formatting, and equality rules for approval/history diffs.
+  Also exports `parseFieldDiffEntry()` and `parseObjectChanges()`.
+- `createUseDataTable()` (`web/src/hooks/useDataTable.ts`) — DataTable
+  controller built on `createUsePaginatedApi()`. It owns search state, the
+  table callback, latest params, and the props expected by `DataTable`.
+  `createUseCrudTable()` now builds on it.
+- `mergeTableParams()` (`web/src/hooks/useDataTable.ts`) — merges pagination,
+  ordering, and search with domain filters.
+- `useInitialOption()` (`web/src/hooks/useInitialOption.ts`) — applies an
+  asynchronously resolved initial select option exactly once.
+- `http/problemDetails.ts` — client-safe Problem Details parsing separated from
+  the Next.js response helpers. `http/problem.ts` keeps the server helpers and
+  re-exports the parsers for backwards compatibility.
+- Unit tests for the translator, async action, field diff, data table, and
+  initial option helpers.
+
+### Changed
+
+- `web/dist/` was rebuilt and committed for the new shared helpers.
+
+### Notes
+
+- Consumers can pin `@ajiepangestu/web-core` to tag `v0.15.0`.
+- UIs, message catalogs, domain labels, table columns, and modal flows remain
+  application-specific.
+
 ## [0.14.0] - 2026-12-11
 
 ### Added
