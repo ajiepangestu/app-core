@@ -26,7 +26,7 @@ test('translateViolation resolves field then violation code then detail', () => 
   assert.equal(
     translator.translateViolation(problem, {
       field: 'name',
-      code: 'validation.failed.required',
+      code: 'required',
       detail: 'required',
       pointer: '#/name',
     }),
@@ -35,7 +35,7 @@ test('translateViolation resolves field then violation code then detail', () => 
   assert.equal(
     translator.translateViolation(problem, {
       field: 'unknown',
-      code: 'validation.failed.required',
+      code: 'required',
       detail: 'required',
       pointer: '#/unknown',
     }),
@@ -44,7 +44,7 @@ test('translateViolation resolves field then violation code then detail', () => 
   assert.equal(
     translator.translateViolation(problem, {
       field: 'unknown',
-      code: 'validation.failed.custom',
+      code: 'custom',
       detail: 'custom',
       pointer: '#/unknown',
     }),

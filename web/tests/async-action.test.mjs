@@ -77,7 +77,15 @@ test('useAsyncAction rethrows when no onError handler is provided', async () => 
     }),
   )
 
-  await assert.rejects(() => act(async () => getResult().run()), /failed/)
+  let rejection
+  await act(async () => {
+    try {
+      await getResult().run()
+    } catch (error) {
+      rejection = error
+    }
+  })
+  assert.match(rejection?.message ?? '', /failed/)
   assert.equal(getResult().isPending, false)
 
   await act(async () => renderer.unmount())

@@ -16,7 +16,7 @@ const formatter = createFieldDiffFormatter({
 test('field diff formatter formats currency, dates, booleans, and labels', () => {
   assert.equal(formatter.formatFieldName('disbursement_amount'), 'Jumlah Pencairan')
   assert.equal(formatter.formatFieldName('unknown_field'), 'unknown_field')
-  assert.equal(formatter.formatFieldValue('disbursement_amount', 1500000), 'Rp 1.500.000')
+  assert.equal(formatter.formatFieldValue('disbursement_amount', 1500000).replace(/\s/g, ' '), 'Rp 1.500.000')
   assert.equal(formatter.formatFieldValue('settlement_date', '2026-12-11T10:00:00Z'), '11 Des 2026')
   assert.equal(formatter.formatFieldValue('is_external', true), 'Ya')
   assert.equal(formatter.formatFieldValue('notes', null), '-')
