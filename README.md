@@ -35,6 +35,7 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - `src/utils/`: `currency.ts`, `date.ts`, `debounce.ts`, `deploymentRecovery.ts`, `device.ts`, `download.ts`, `dropdown.ts`, `formFocus.ts`, `imageCompressor.ts`, `navigation.ts`, `string.ts`
 - Root exports (`src/`): `index.ts`, `rbac.ts`, `swrConfig.ts`
 - `tests/`: Unit tests for core helpers
+- `dist/`: Prebuilt ESM TypeScript output & `.d.ts` declarations
 
 ## Shared Frontend Factories
 
@@ -47,4 +48,7 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - Use `extractProblemViolations()` for RFC 9457 `invalid_params`; field and code values are returned exactly as supplied by the API.
 - `extractProblemFieldErrors()` is reserved for the legacy `errors` object. The two parsers do not fall back to each other.
 - Applications own user-facing translations of problem and violation codes.
-- `dist/`: Prebuilt ESM TypeScript output & `.d.ts` declarations
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release-by-release changes.
