@@ -17,7 +17,7 @@ export interface FieldDiffFormatterConfig {
   /** Domain-specific equality rules; runs after the cleaned-value equality check. */
   valuesEqual?: (key: string, a: unknown, b: unknown) => boolean | undefined
   formatCurrency?: (value: number) => string
-  formatDate?: (value: string | Date) => string
+  formatDate?: (value: string) => string
   formatBoolean?: (value: boolean) => string
 }
 
