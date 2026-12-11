@@ -25,3 +25,9 @@ export function saveBlob(blob, filename) {
         window.URL.revokeObjectURL(href);
     }, 100);
 }
+/** Saves an Orval-style binary response after checking its HTTP status. */
+export function saveDownloadResponse(response, fallbackFilename) {
+    if (response.status !== 200)
+        throw response.data;
+    saveBlob(response.data, getDownloadFilename(response.headers, fallbackFilename));
+}
