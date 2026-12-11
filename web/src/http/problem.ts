@@ -35,6 +35,13 @@ export function createProblemResponse(problemBaseUrl: string) {
   }
 }
 
+export interface ProblemFieldViolation {
+  code?: string
+  detail: string
+  field: string
+  pointer: string
+}
+
 export interface ProblemDetailsShape {
   type?: string
   title?: string
@@ -45,8 +52,29 @@ export interface ProblemDetailsShape {
   message?: string
   error?: string
   errors?: Record<string, string | string[]>
+  invalid_params?: ProblemFieldViolation[]
 }
 
+/** Accepts only entries that satisfy the API contract: field, detail, and pointer must be strings; code is optional. */
+function isProblemFieldViolation(value: unknown): value is ProblemFieldViolation {
+  if (!value || typeof value !== 'object') return false
+  const violation = value as Partial<ProblemFieldViolation>
+  return (
+    typeof violation.field === 'string' &&
+    typeof violation.detail === 'string' &&
+    typeof violation.pointer === 'string'
+  )
+}
+
+/** Reads RFC 9457 invalid_params without inferring fields from messages or legacy error shapes. */
+export function extractProblemViolations(problem: unknown): ProblemFieldViolation[] {
+  if (!problem || typeof problem !== 'object') return []
+  const violations = (problem as ProblemDetailsShape).invalid_params
+  if (!Array.isArray(violations)) return []
+  return violations.filter(isProblemFieldViolation)
+}
+
+/** Extracts the legacy errors object. RFC 9457 consumers must use extractProblemViolations instead. */
 export function extractProblemFieldErrors(problem: unknown): Record<string, string> {
   if (!problem || typeof problem !== 'object') return {}
   const errors = (problem as ProblemDetailsShape).errors
