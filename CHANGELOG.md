@@ -41,7 +41,7 @@ All notable changes to `app-core` are recorded here. The project follows
 
 ### Notes
 
-- Consumers can pin `@ajiepangestu/web-core` to tag `v0.15.0`.
+- Consumers can pin `@ajiepangestu/web-core` to the merge commit on `development`.
 - UIs, message catalogs, domain labels, table columns, and modal flows remain
   application-specific.
 
