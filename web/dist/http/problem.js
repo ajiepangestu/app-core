@@ -22,6 +22,25 @@ export function createProblemResponse(problemBaseUrl) {
         });
     };
 }
+/** Accepts only entries that satisfy the API contract: field, detail, and pointer must be strings; code is optional. */
+function isProblemFieldViolation(value) {
+    if (!value || typeof value !== 'object')
+        return false;
+    const violation = value;
+    return (typeof violation.field === 'string' &&
+        typeof violation.detail === 'string' &&
+        typeof violation.pointer === 'string');
+}
+/** Reads RFC 9457 invalid_params without inferring fields from messages or legacy error shapes. */
+export function extractProblemViolations(problem) {
+    if (!problem || typeof problem !== 'object')
+        return [];
+    const violations = problem.invalid_params;
+    if (!Array.isArray(violations))
+        return [];
+    return violations.filter(isProblemFieldViolation);
+}
+/** Extracts the legacy errors object. RFC 9457 consumers must use extractProblemViolations instead. */
 export function extractProblemFieldErrors(problem) {
     if (!problem || typeof problem !== 'object')
         return {};
