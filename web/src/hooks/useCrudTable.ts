@@ -1,12 +1,8 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import {
-  createUsePaginatedApi,
-  type CountResponseShape,
-  type PaginatedCountHook,
-  type PaginatedListHook,
-} from './usePaginatedApi.js'
+import { createUseDataTable } from './useDataTable.js'
+import type { CountResponseShape, PaginatedCountHook, PaginatedListHook } from './usePaginatedApi.js'
 
 export interface CrudTableRow {
   id?: number | string
@@ -32,7 +28,7 @@ export interface UseCrudTableConfig<
  * Column definitions, modal rendering, labels, and error reporting stay application-specific.
  */
 export function createUseCrudTable<SwrConfig = Record<string, unknown>>(listConfig?: SwrConfig) {
-  const usePaginatedApi = createUsePaginatedApi(listConfig)
+  const useDataTable = createUseDataTable(listConfig)
 
   return function useCrudTable<
     Params extends object,
@@ -47,7 +43,12 @@ export function createUseCrudTable<SwrConfig = Record<string, unknown>>(listConf
     onDeleteError,
     externalFilters,
   }: UseCrudTableConfig<Params, Row, CountData, Meta, SwrConfig>) {
-    const paginated = usePaginatedApi<Params, Row, CountData, Meta>(useListHook, initialParams, useCountHook)
+    const dataTable = useDataTable<Params, Row, CountData, Meta>({
+      initialParams,
+      useListHook,
+      useCountHook,
+      externalFilters,
+    })
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [isDeleteOpen, setIsDeleteOpen] = useState(false)
     const [itemToEdit, setItemToEdit] = useState<Row | null>(null)
@@ -72,29 +73,23 @@ export function createUseCrudTable<SwrConfig = Record<string, unknown>>(listConf
       if (!itemToDelete || itemToDelete.id === undefined || !deleteItem) return
       try {
         await deleteItem(Number(itemToDelete.id))
-        await paginated.mutate()
+        await dataTable.mutate()
       } catch (error: unknown) {
         onDeleteError(error)
       } finally {
         setIsDeleteOpen(false)
         setItemToDelete(null)
       }
-    }, [itemToDelete, deleteItem, onDeleteError, paginated.mutate])
+    }, [itemToDelete, deleteItem, onDeleteError, dataTable.mutate])
 
     const closeModal = useCallback(() => setIsModalOpen(false), [])
 
     return {
-      ...paginated,
-      rows: paginated.data,
+      ...dataTable,
+      rows: dataTable.data,
       tableData: {
-        rows: paginated.data,
-        meta: paginated.meta,
-        totalCount: paginated.totalCount,
-        countLoading: paginated.countLoading,
-        callback: paginated.setParams,
-        loading: paginated.loading,
-        isRevalidating: paginated.isValidating,
-        externalFilters,
+        ...dataTable.tableData,
+        rows: dataTable.data,
       },
       isModalOpen,
       isDeleteOpen,

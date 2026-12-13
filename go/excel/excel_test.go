@@ -54,3 +54,69 @@ func TestBuildWorkbook_RendersSheetHeadersAndTypedCells(t *testing.T) {
 		t.Fatalf("unexpected data row: %#v", gotRows[1])
 	}
 }
+
+func TestBuildWorkbook_EdgeCases(t *testing.T) {
+	columns := []Column{
+		{Header: "A", Kind: ColString, Width: 1},
+		{Header: "B", Kind: ColString, Width: 80},
+		{Header: "Amount", Kind: ColCurrency},
+	}
+	rows := [][]any{
+		{"short", "this is a very very very long value exceeding forty characters easily", float64(123456789)},
+		{nil, "x"},
+	}
+
+	raw, err := BuildWorkbook("Sheet1", columns, rows)
+	if err != nil {
+		t.Fatalf("BuildWorkbook() error = %v", err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("OpenReader() error = %v", err)
+	}
+	defer func() { _ = f.Close() }()
+
+	gotRows, err := f.GetRows("Sheet1")
+	if err != nil {
+		t.Fatalf("GetRows() error = %v", err)
+	}
+	if len(gotRows) != 3 {
+		t.Fatalf("expected 3 rows, got %d", len(gotRows))
+	}
+}
+
+func TestWriteStyledSheet_RendersAndDefaultsSheetName(t *testing.T) {
+	raw, err := WriteStyledSheet("Report", []string{"Name", "Total"}, [][]any{
+		{"Unit A", 100, "extra-ignored"},
+		{"Unit B", 200},
+	})
+	if err != nil {
+		t.Fatalf("WriteStyledSheet() error = %v", err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("OpenReader() error = %v", err)
+	}
+	defer func() { _ = f.Close() }()
+
+	rows, err := f.GetRows("Report")
+	if err != nil {
+		t.Fatalf("GetRows() error = %v", err)
+	}
+	if len(rows) != 3 || rows[0][0] != "Name" || rows[1][1] != "100" {
+		t.Fatalf("unexpected rows: %#v", rows)
+	}
+
+	rawDefault, err := WriteStyledSheet("", []string{"Col"}, [][]any{{"val"}})
+	if err != nil {
+		t.Fatalf("WriteStyledSheet(empty) error = %v", err)
+	}
+	f2, err := excelize.OpenReader(bytes.NewReader(rawDefault))
+	if err != nil {
+		t.Fatalf("OpenReader(default) error = %v", err)
+	}
+	defer func() { _ = f2.Close() }()
+	if name := f2.GetSheetName(0); name == "" {
+		t.Fatal("expected non-empty default sheet name")
+	}
+}

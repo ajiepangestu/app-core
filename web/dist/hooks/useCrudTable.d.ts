@@ -1,4 +1,4 @@
-import { type CountResponseShape, type PaginatedCountHook, type PaginatedListHook } from './usePaginatedApi.js';
+import type { CountResponseShape, PaginatedCountHook, PaginatedListHook } from './usePaginatedApi.js';
 export interface CrudTableRow {
     id?: number | string;
 }
@@ -21,7 +21,10 @@ export declare function createUseCrudTable<SwrConfig = Record<string, unknown>>(
         meta: Meta | undefined;
         totalCount: number | undefined;
         countLoading: boolean;
-        callback: import("react").Dispatch<import("react").SetStateAction<Params>>;
+        callback: (params: import("./useDataTable.js").TableRequestParams) => Promise<{
+            data: Row[];
+            meta: undefined;
+        }>;
         loading: boolean;
         isRevalidating: boolean;
         externalFilters: string | undefined;
@@ -37,6 +40,13 @@ export declare function createUseCrudTable<SwrConfig = Record<string, unknown>>(
     handleEdit: (row: Row) => void;
     handleDeleteClick: (row: Row) => void;
     handleDeleteConfirm: () => Promise<void>;
+    search: string;
+    setSearch: import("react").Dispatch<import("react").SetStateAction<string>>;
+    latestParams: import("./useDataTable.js").TableRequestParams | null;
+    tableCallback: (params: import("./useDataTable.js").TableRequestParams) => Promise<{
+        data: Row[];
+        meta: undefined;
+    }>;
     data: Row[];
     meta: Meta | undefined;
     summary: undefined;
