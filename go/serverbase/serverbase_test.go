@@ -103,7 +103,7 @@ func TestRegisterSwaggerDisabledInProductionAndRedirectsInDev(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.Body.Close()
-		if r.StatusCode != http.StatusFound || r.Header.Get("Location") != "/api/schema/swagger-ui" {
+		if r.StatusCode != http.StatusSeeOther || r.Header.Get("Location") != "/api/schema/swagger-ui" {
 			t.Fatalf("%s status=%d location=%q", path, r.StatusCode, r.Header.Get("Location"))
 		}
 	}
