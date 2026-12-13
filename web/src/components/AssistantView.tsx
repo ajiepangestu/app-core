@@ -657,7 +657,7 @@ export function AssistantView({
   const enabled = Boolean(statusData?.enabled)
   const inputDisabled = Boolean(statusData?.input_disabled)
   const sending = sendingSessionId !== null
-  const isSendingInActiveSession = sendingSessionId !== null && sendingSessionId === activeSessionId
+  const isSendingInActiveSession = sendingSessionId !== null && sendingSessionId === (activeSessionId ?? -1)
   const canSend = enabled && !inputDisabled && !sending && prompt.trim().length > 0
   const activeSession = sessions.find((s) => s.id === activeSessionId)
   const activeTitle =
