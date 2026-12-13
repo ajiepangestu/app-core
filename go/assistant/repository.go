@@ -43,14 +43,27 @@ type AssignableUser struct {
 }
 
 type Repository struct {
-	db *gorm.DB
+	db             *gorm.DB
+	userCodeColumn string
 }
 
 func NewRepository(db *gorm.DB) *Repository {
 	if db == nil {
 		return nil
 	}
-	return &Repository{db: db}
+	col := "code"
+	var count int64
+	if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'code'`).Scan(&count).Error; err == nil && count == 0 {
+		col = "username"
+	}
+	return &Repository{db: db, userCodeColumn: col}
+}
+
+func (r *Repository) codeCol() string {
+	if r.userCodeColumn == "" {
+		return "code"
+	}
+	return r.userCodeColumn
 }
 
 func (r *Repository) ListSessions(ctx context.Context, userID uint, includeAll bool, limit int) ([]Session, error) {
@@ -60,7 +73,7 @@ func (r *Repository) ListSessions(ctx context.Context, userID uint, includeAll b
 	var sessions []Session
 	q := r.db.WithContext(ctx).Table("public.sandbox_chat_sessions AS s")
 	if includeAll {
-		q = q.Select("s.*, COALESCE(u.code, '') AS user_code").
+		q = q.Select("s.*, COALESCE(u." + r.codeCol() + ", '') AS user_code").
 			Joins("LEFT JOIN public.users AS u ON u.id = s.user_id")
 	} else {
 		q = q.Select("s.*").Where("s.user_id = ?", userID)
@@ -73,7 +86,7 @@ func (r *Repository) GetSession(ctx context.Context, userID, sessionID uint, inc
 	var s Session
 	q := r.db.WithContext(ctx).Table("public.sandbox_chat_sessions AS s")
 	if includeAll {
-		q = q.Select("s.*, COALESCE(u.code, '') AS user_code").
+		q = q.Select("s.*, COALESCE(u." + r.codeCol() + ", '') AS user_code").
 			Joins("LEFT JOIN public.users AS u ON u.id = s.user_id").
 			Where("s.id = ?", sessionID)
 	} else {
@@ -115,11 +128,12 @@ func (r *Repository) UserRole(ctx context.Context, userID uint) (string, error) 
 
 func (r *Repository) ListUsers(ctx context.Context) ([]AssignableUser, error) {
 	var users []AssignableUser
+	col := r.codeCol()
 	err := r.db.WithContext(ctx).
 		Table("public.users").
-		Select("id, COALESCE(code, '') AS code, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name, COALESCE(role, '') AS role").
+		Select("id, COALESCE(" + col + ", '') AS code, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name, COALESCE(role, '') AS role").
 		Where("is_active = true").
-		Order("role ASC, code ASC, first_name ASC").
+		Order("role ASC, " + col + " ASC, first_name ASC").
 		Find(&users).Error
 	return users, err
 }
