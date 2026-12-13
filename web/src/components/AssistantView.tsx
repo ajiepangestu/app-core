@@ -418,19 +418,34 @@ function renderMessageBlocks(text: string, isUser: boolean): ReactNode {
       continue
     }
 
-    // Ordered list (1. item, 2) item)
+    // Ordered list (1. item, 2) item) with optional indented sub-bullets
     if (/^\d+[.)]\s+/.test(trimmed)) {
       flushText(`t-${i}`)
-      const items: string[] = []
+      const items: Array<{ text: string; children: string[] }> = []
       while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''))
+        const textLine = lines[i].replace(/^\s*\d+[.)]\s+/, '')
         i++
+        const children: string[] = []
+        while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+          children.push(lines[i].replace(/^\s+[-*]\s+/, ''))
+          i++
+        }
+        items.push({ text: textLine, children })
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1 list-decimal space-y-0.5 pl-5">
+        <ol key={`ol-${i}`} className="my-1 list-decimal space-y-1 pl-5">
           {items.map((item, li) => (
             <li key={li} className="break-words">
-              {renderMessageText(item, isUser)}
+              {renderMessageText(item.text, isUser)}
+              {item.children.length > 0 && (
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
+                  {item.children.map((child, ci) => (
+                    <li key={ci} className="break-words">
+                      {renderMessageText(child, isUser)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ol>,
@@ -1044,7 +1059,7 @@ export function AssistantView({
                         </button>
                       )}
                       <div
-                        className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                        className={`min-w-0 break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                           msg.role === 'user'
                             ? 'rounded-br-sm bg-brand-500 text-white shadow-xs'
                             : msg.role === 'error'
