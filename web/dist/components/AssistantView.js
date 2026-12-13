@@ -98,7 +98,9 @@ function renderMessageBlocks(text, isUser) {
         }
     };
     while (i < lines.length) {
-        if (lines[i].trim().startsWith('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+        const trimmed = lines[i].trim();
+        // Markdown table
+        if (trimmed.startsWith('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
             flushText(`t-${i}`);
             const headers = parseTableCells(lines[i]);
             const aligns = parseTableCells(lines[i + 1]).map(alignClass);
@@ -109,6 +111,50 @@ function renderMessageBlocks(text, isUser) {
                 i++;
             }
             blocks.push(_jsx("div", { className: "my-2 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700", children: _jsxs("table", { className: "w-full border-collapse text-xs", children: [_jsx("thead", { children: _jsx("tr", { className: "bg-gray-100/80 dark:bg-gray-800/80", children: headers.map((h, ci) => (_jsx("th", { className: `whitespace-nowrap border-b border-gray-200 px-2.5 py-1.5 font-semibold text-gray-700 dark:border-gray-700 dark:text-gray-200 ${aligns[ci] || 'text-left'}`, children: renderMessageText(h, isUser) }, ci))) }) }), _jsx("tbody", { children: rows.map((row, ri) => (_jsx("tr", { className: "border-b border-gray-100 last:border-b-0 hover:bg-gray-50/70 dark:border-gray-800 dark:hover:bg-gray-800/40", children: headers.map((_, ci) => (_jsx("td", { className: `whitespace-nowrap px-2.5 py-1.5 text-gray-800 dark:text-gray-200 ${aligns[ci] || 'text-left'}`, children: renderMessageText(row[ci] ?? '', isUser) }, ci))) }, ri))) })] }) }, `tbl-${i}`));
+            continue;
+        }
+        // Horizontal rule (---, ***, ___)
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+            flushText(`t-${i}`);
+            blocks.push(_jsx("hr", { className: isUser ? 'my-2 border-white/30' : 'my-2 border-gray-200 dark:border-gray-700' }, `hr-${i}`));
+            i++;
+            continue;
+        }
+        // Heading (#, ##, ###, ####)
+        const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (headingMatch) {
+            flushText(`t-${i}`);
+            const level = headingMatch[1].length;
+            const content = headingMatch[2];
+            const cls = level === 1
+                ? 'mt-2 mb-1 text-base font-bold leading-snug'
+                : level === 2
+                    ? 'mt-2 mb-1 text-sm font-bold leading-snug'
+                    : 'mt-1.5 mb-0.5 text-[13px] font-semibold leading-snug';
+            blocks.push(_jsx("div", { className: cls, children: renderMessageText(content, isUser) }, `h-${i}`));
+            i++;
+            continue;
+        }
+        // Unordered list (- item or * item)
+        if (/^[-*]\s+/.test(trimmed)) {
+            flushText(`t-${i}`);
+            const items = [];
+            while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
+                i++;
+            }
+            blocks.push(_jsx("ul", { className: "my-1 list-disc space-y-0.5 pl-5", children: items.map((item, li) => (_jsx("li", { className: "break-words", children: renderMessageText(item, isUser) }, li))) }, `ul-${i}`));
+            continue;
+        }
+        // Ordered list (1. item, 2) item)
+        if (/^\d+[.)]\s+/.test(trimmed)) {
+            flushText(`t-${i}`);
+            const items = [];
+            while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
+                i++;
+            }
+            blocks.push(_jsx("ol", { className: "my-1 list-decimal space-y-0.5 pl-5", children: items.map((item, li) => (_jsx("li", { className: "break-words", children: renderMessageText(item, isUser) }, li))) }, `ol-${i}`));
             continue;
         }
         textBuf.push(lines[i]);
