@@ -105,3 +105,28 @@ test('useAccumulatedRows handles empty initial rows without leaving lastLoadedPa
 
   await act(async () => renderer.unmount())
 })
+
+test('useAccumulatedRows preserves page 1 rows when page 2 revalidates', async () => {
+  const page1 = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }]
+  const page2 = [{ id: 3, name: 'c' }]
+  const revalidatedPage2 = [{ id: 3, name: 'c-updated' }, { id: 4, name: 'd' }]
+  const { renderer, getResult, rerender } = await renderRowsHook({
+    rows: page1,
+    currentPage: 1,
+    serverPage: 1,
+  })
+
+  await rerender({ rows: page2, currentPage: 2, serverPage: 2 })
+  assert.equal(getResult().accumulatedRows.length, 3)
+
+  await rerender({ rows: revalidatedPage2, currentPage: 2, serverPage: 2 })
+  assert.deepEqual(getResult().accumulatedRows, [
+    { id: 1, name: 'a' },
+    { id: 2, name: 'b' },
+    { id: 3, name: 'c-updated' },
+    { id: 4, name: 'd' },
+  ])
+  assert.equal(getResult().lastLoadedPage, 2)
+
+  await act(async () => renderer.unmount())
+})
