@@ -29,7 +29,7 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - `src/auth/`: `bff.ts` (`createBffAuth`), `csrf.ts`, `middleware.ts` (`createAuthMiddleware`), `sessionClient.ts`, `sessionCookies.ts` (supports `NEXT_PUBLIC_APP_SLUG` via `getDefaultSessionCookieNames`)
 - `src/components/`: `ErrorBoundary.tsx`, `GridShape.tsx`, `LoadingModal.tsx`, `LoadingOverlay.tsx`, `RbacManagementView.tsx`
 - `src/context/`: `AlertContext.tsx`, `AuthContext.tsx`, `LoadingContext.tsx`, `PWAContext.tsx`, `SidebarContext.tsx` (uses `NEXT_PUBLIC_APP_SLUG` for default storage/prompt keys)
-- `src/hooks/`: `useAsyncAction.ts`, `useCrudTable.ts`, `useDataTable.ts`, `useDelayedLoading.ts`, `useDropdownOptions.ts`, `useFileDownload.ts`, `useInitialOption.ts`, `useOnSearch.ts`, `usePaginatedApi.ts`, `useProtectedMediaUrl.ts`, `useRenderTimeSync.ts`, `useRbacManageAccess.ts`, `useTableInitialLoad.ts`, `useUserInfoSingleton.ts`
+- `src/hooks/`: `useAccumulatedRows.ts`, `useAsyncAction.ts`, `useCrudTable.ts`, `useDataTable.ts`, `useDelayedLoading.ts`, `useDropdownOptions.ts`, `useFileDownload.ts`, `useInitialOption.ts`, `useOnSearch.ts`, `usePaginatedApi.ts`, `useProtectedMediaUrl.ts`, `useRenderTimeSync.ts`, `useRbacManageAccess.ts`, `useTableInitialLoad.ts`, `useUserInfoSingleton.ts`
 - `src/http/`: `problem.ts` (Next.js Problem Details response helpers), `problemDetails.ts` (client-safe RFC 9457 parsers), `problemTranslator.ts` (`createProblemTranslator`)
 - `src/lib/`: `apiResponse.ts`, `contextBridge.ts`, `fetcher.ts`, `orvalFetcher.ts`, `reportError.ts`, `swrCache.ts`
 - `src/utils/`: `currency.ts`, `date.ts`, `debounce.ts`, `deploymentRecovery.ts`, `device.ts`, `download.ts`, `dropdown.ts`, `fieldDiff.ts`, `formFocus.ts`, `imageCompressor.ts`, `navigation.ts`, `string.ts`
@@ -45,6 +45,7 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - `useAsyncAction()` provides pending-state and concurrency protection for async actions. `useFileDownload()` reuses it for serialized downloads with a per-row active key.
 - `createFieldDiffFormatter()` centralizes field labels, value formatting, and equality rules for approval/history diffs. Applications inject domain labels and special cases.
 - `useInitialOption()` applies an asynchronously resolved initial select option exactly once.
+- `useAccumulatedRows()` tracks accumulated rows, `lastLoadedPage`, and `resetAccumulation()` across paginated SWR responses so navigating back from cache never renders only a single intermediate page.
 - `useRenderTimeSync()` provides initial or change-only render-time synchronization without previous-prop sentinel state.
 
 ## Problem Details Boundaries
