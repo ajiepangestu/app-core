@@ -124,9 +124,26 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%s"}}\n' "$te
 }
 
 func TestExtractReplyStreamJSON(t *testing.T) {
-	raw := []byte("{\"event\":\"chunk\",\"text\":\"partial\"}\n{\"event\":\"result\",\"result\":{\"status\":\"SUCCESS\",\"response\":\"Halo dari agy\"}}\n")
-	if got := extractReply(raw); got != "Halo dari agy" {
-		t.Fatalf("expected %q, got %q", "Halo dari agy", got)
+	raw := []byte("{\"event\":\"init\",\"conversation_id\":\"conv-123\"}\n{\"event\":\"result\",\"result\":{\"conversation_id\":\"conv-123\",\"status\":\"SUCCESS\",\"response\":\"Halo dari agy\"}}\n")
+	reply, convID := extractResult(raw)
+	if reply != "Halo dari agy" || convID != "conv-123" {
+		t.Fatalf("unexpected result: reply=%q convID=%q", reply, convID)
+	}
+}
+
+func TestInvalidConversationIDRejected(t *testing.T) {
+	mock := writeMockAgy(t, `echo '{"result":"ok"}'`)
+	b, stop := testBridge(t, mock, 2, 5*time.Second)
+	defer stop()
+
+	rec := postChat(t, b.Handler(), b.cfg.Token, map[string]any{
+		"tenant_id":       "kingmobilindo",
+		"user_id":         1,
+		"prompt":          "hi",
+		"conversation_id": "--dangerously-skip-permissions; rm -rf /",
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid conversation_id, got %d", rec.Code)
 	}
 }
 

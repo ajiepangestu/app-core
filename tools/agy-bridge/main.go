@@ -76,14 +76,16 @@ func loadConfig() (Config, error) {
 }
 
 type ChatRequest struct {
-	TenantID string `json:"tenant_id"`
-	UserID   uint   `json:"user_id"`
-	Prompt   string `json:"prompt"`
+	TenantID       string `json:"tenant_id"`
+	UserID         uint   `json:"user_id"`
+	Prompt         string `json:"prompt"`
+	ConversationID string `json:"conversation_id,omitempty"`
 }
 
 type ChatResponse struct {
-	Reply      string `json:"reply"`
-	DurationMs int64  `json:"duration_ms"`
+	Reply          string `json:"reply"`
+	ConversationID string `json:"conversation_id,omitempty"`
+	DurationMs     int64  `json:"duration_ms"`
 }
 
 type errorResponse struct {
@@ -97,10 +99,11 @@ type job struct {
 }
 
 type jobResult struct {
-	reply      string
-	durationMs int64
-	status     int
-	errMsg     string
+	reply          string
+	conversationID string
+	durationMs     int64
+	status         int
+	errMsg         string
 }
 
 type Bridge struct {
@@ -197,6 +200,11 @@ func (b *Bridge) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "prompt exceeds maximum length"})
 		return
 	}
+	req.ConversationID = strings.TrimSpace(req.ConversationID)
+	if req.ConversationID != "" && !isValidConversationID(req.ConversationID) {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid conversation_id"})
+		return
+	}
 
 	j := job{
 		ctx:  r.Context(),
@@ -218,8 +226,9 @@ func (b *Bridge) handleChat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, ChatResponse{
-			Reply:      res.reply,
-			DurationMs: res.durationMs,
+			Reply:          res.reply,
+			ConversationID: res.conversationID,
+			DurationMs:     res.durationMs,
 		})
 	case <-r.Context().Done():
 		writeJSON(w, http.StatusGatewayTimeout, errorResponse{Error: "request canceled or timed out"})
@@ -239,6 +248,10 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 		"--input-format", "stream-json",
 		"--output-format", "stream-json",
 		"--print-timeout", b.cfg.Timeout.String(),
+	}
+
+	if req.ConversationID != "" {
+		args = append(args, "--conversation", req.ConversationID)
 	}
 
 	if b.cfg.SettingsDir != "" {
@@ -282,7 +295,7 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 		return jobResult{status: http.StatusBadGateway, durationMs: durationMs, errMsg: "agy execution failed"}
 	}
 
-	reply := extractReply(stdout.Bytes())
+	reply, convID := extractResult(stdout.Bytes())
 	if reply == "" {
 		b.logger.Warn("agy empty output", "tenant", req.TenantID, "user_id", req.UserID, "duration_ms", durationMs)
 		return jobResult{status: http.StatusBadGateway, durationMs: durationMs, errMsg: "empty response from agy"}
@@ -290,9 +303,10 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 
 	b.logger.Info("agy completed", "tenant", req.TenantID, "user_id", req.UserID, "duration_ms", durationMs, "reply_bytes", len(reply))
 	return jobResult{
-		reply:      reply,
-		durationMs: durationMs,
-		status:     http.StatusOK,
+		reply:          reply,
+		conversationID: convID,
+		durationMs:     durationMs,
+		status:         http.StatusOK,
 	}
 }
 
@@ -328,45 +342,76 @@ func encodeStreamJSONPrompt(prompt string) ([]byte, error) {
 	return append(raw, '\n'), nil
 }
 
-// extractReply reads the assistant response from agy's stream-json NDJSON output
-// (looking for the final {"event":"result","result":{"response":...}} line),
-// falling back to single-object JSON or trimmed plain text if the shape differs.
+func isValidConversationID(id string) bool {
+	if len(id) == 0 || len(id) > 128 {
+		return false
+	}
+	for _, r := range id {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// extractReply keeps backwards compatibility for tests/callers needing only text.
 func extractReply(raw []byte) string {
+	reply, _ := extractResult(raw)
+	return reply
+}
+
+// extractResult reads the assistant response and conversation_id from agy's
+// stream-json NDJSON output, falling back to single-object JSON or plain text.
+func extractResult(raw []byte) (string, string) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
-		return ""
+		return "", ""
 	}
 	var lastResult string
+	var convID string
 	for _, line := range bytes.Split(trimmed, []byte("\n")) {
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
 			continue
 		}
 		var ev struct {
-			Event  string `json:"event"`
-			Result struct {
-				Status   string `json:"status"`
-				Response string `json:"response"`
+			Event          string `json:"event"`
+			ConversationID string `json:"conversation_id"`
+			Result         struct {
+				ConversationID string `json:"conversation_id"`
+				Status         string `json:"status"`
+				Response       string `json:"response"`
 			} `json:"result"`
 		}
-		if err := json.Unmarshal(line, &ev); err == nil && ev.Event == "result" {
-			if strings.TrimSpace(ev.Result.Response) != "" {
-				lastResult = strings.TrimSpace(ev.Result.Response)
+		if err := json.Unmarshal(line, &ev); err == nil {
+			if ev.ConversationID != "" {
+				convID = strings.TrimSpace(ev.ConversationID)
+			}
+			if ev.Event == "result" {
+				if ev.Result.ConversationID != "" {
+					convID = strings.TrimSpace(ev.Result.ConversationID)
+				}
+				if strings.TrimSpace(ev.Result.Response) != "" {
+					lastResult = strings.TrimSpace(ev.Result.Response)
+				}
 			}
 		}
 	}
 	if lastResult != "" {
-		return lastResult
+		return lastResult, convID
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(trimmed, &payload); err == nil {
+		if id, ok := payload["conversation_id"].(string); ok && convID == "" {
+			convID = strings.TrimSpace(id)
+		}
 		for _, key := range []string{"result", "response", "text", "content", "message"} {
 			if v, ok := payload[key].(string); ok && strings.TrimSpace(v) != "" {
-				return strings.TrimSpace(v)
+				return strings.TrimSpace(v), convID
 			}
 		}
 	}
-	return string(trimmed)
+	return string(trimmed), convID
 }
 
 func minimalEnv() []string {
