@@ -45,6 +45,7 @@ const DEFAULT_ASSISTANT_LABELS = {
 };
 const ASSISTANT_ERROR_MAP = {
     'Assistant access is restricted.': 'Akses Asisten terbatas.',
+    'Assistant access is limited to allowed roles.': 'Akses Asisten terbatas untuk peran yang diizinkan.',
     'Failed to load user list.': 'Gagal memuat daftar user.',
     'Session not found.': 'Sesi tidak ditemukan.',
     'Invalid session ID.': 'ID sesi tidak valid.',
@@ -83,7 +84,7 @@ function translateAssistantError(raw, fallback) {
     if (ASSISTANT_ERROR_MAP[trimmed])
         return ASSISTANT_ERROR_MAP[trimmed];
     if (trimmed.startsWith('Assistant access is limited to')) {
-        return 'Akses Asisten terbatas untuk peran yang diizinkan.';
+        return ASSISTANT_ERROR_MAP['Assistant access is limited to allowed roles.'];
     }
     return trimmed;
 }
