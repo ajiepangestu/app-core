@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const DEFAULT_ASSISTANT_LABELS = {
     defaultTitle: 'Asisten',
     defaultExcelTitle: 'Data Asisten',
+    defaultChartTitle: 'Grafik',
     newSession: 'Sesi Baru',
     scopeAll: 'Semua',
     scopeMine: 'Milik Saya',
@@ -89,6 +90,103 @@ function translateAssistantError(raw, fallback) {
     return trimmed;
 }
 const EXCEL_BLOCK_RE = /```excel-data\s*([\s\S]*?)```/i;
+const CHART_BLOCK_RE = /```chart-data\s*([\s\S]*?)```/i;
+const MERMAID_BLOCK_RE = /```mermaid\s*([\s\S]*?)```/i;
+function parseMermaidXYChart(block, defaultTitle) {
+    if (!/^\s*xychart-beta\b/m.test(block))
+        return null;
+    const titleMatch = block.match(/^\s*title\s+"([^"]+)"/m);
+    const xAxisMatch = block.match(/^\s*x-axis\s+\[([^\]]+)\]/m);
+    if (!xAxisMatch)
+        return null;
+    const labels = xAxisMatch[1]
+        .split(',')
+        .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+        .filter(Boolean);
+    if (labels.length === 0)
+        return null;
+    const yAxisMatch = block.match(/^\s*y-axis\s+"([^"]+)"/m);
+    const barMatches = [...block.matchAll(/^\s*(bar|line)\s+\[([^\]]+)\]/gm)];
+    if (barMatches.length === 0)
+        return null;
+    const series = barMatches
+        .map((m, idx) => {
+        const vals = m[2]
+            .split(',')
+            .map((v) => Number(v.trim()))
+            .filter((n) => Number.isFinite(n));
+        return { name: idx === 0 ? yAxisMatch?.[1] || defaultTitle : `Series ${idx + 1}`, values: vals };
+    })
+        .filter((s) => s.values.length > 0);
+    if (series.length === 0)
+        return null;
+    const chartType = barMatches[0][1] === 'line' ? 'line' : 'bar';
+    return {
+        type: chartType,
+        title: titleMatch?.[1]?.trim() || defaultTitle,
+        unit: yAxisMatch?.[1]?.trim() || undefined,
+        labels,
+        series,
+    };
+}
+function extractChartPayload(raw, defaultTitle) {
+    const jsonMatch = raw.match(CHART_BLOCK_RE);
+    if (jsonMatch) {
+        const cleanText = raw.replace(jsonMatch[0], '').trim();
+        try {
+            const parsed = JSON.parse(jsonMatch[1].trim());
+            const validTypes = ['bar', 'line', 'pie', 'donut'];
+            const chartType = validTypes.includes(parsed.type)
+                ? parsed.type
+                : 'bar';
+            if (Array.isArray(parsed.labels) && parsed.labels.length > 0 && Array.isArray(parsed.series) && parsed.series.length > 0) {
+                const series = parsed.series
+                    .filter((s) => Boolean(s && Array.isArray(s.values)))
+                    .slice(0, 5)
+                    .map((s, idx) => ({
+                    name: typeof s.name === 'string' && s.name.trim() ? s.name.trim() : `Series ${idx + 1}`,
+                    values: s.values.map((v) => Number(v)).map((n) => (Number.isFinite(n) ? n : 0)),
+                }));
+                if (series.length > 0) {
+                    return {
+                        cleanText,
+                        chart: {
+                            type: chartType,
+                            title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : defaultTitle,
+                            unit: typeof parsed.unit === 'string' && parsed.unit.trim() ? parsed.unit.trim() : undefined,
+                            labels: parsed.labels.slice(0, 50).map((l) => String(l)),
+                            series,
+                        },
+                    };
+                }
+            }
+        }
+        catch {
+            // Keep prose intact on malformed JSON blocks.
+        }
+        return { cleanText, chart: null };
+    }
+    const mermaidMatch = raw.match(MERMAID_BLOCK_RE);
+    if (mermaidMatch) {
+        const chart = parseMermaidXYChart(mermaidMatch[1], defaultTitle);
+        if (chart) {
+            return { cleanText: raw.replace(mermaidMatch[0], '').trim(), chart };
+        }
+    }
+    return { cleanText: raw, chart: null };
+}
+function FallbackAssistantChart({ data }) {
+    const firstSeries = data.series[0]?.values ?? [];
+    const maxVal = Math.max(1, ...firstSeries);
+    const barWidth = Math.max(18, Math.floor(420 / Math.max(1, data.labels.length)));
+    const chartW = Math.max(280, data.labels.length * barWidth + 40);
+    return (_jsxs("div", { className: "mt-2 overflow-x-auto rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900", children: [_jsx("div", { className: "mb-2 text-xs font-semibold text-gray-800 dark:text-gray-100", children: data.title }), _jsx("svg", { viewBox: `0 0 ${chartW} 160`, className: "h-40 w-full min-w-[260px]", children: data.labels.map((label, idx) => {
+                    const val = firstSeries[idx] ?? 0;
+                    const h = Math.max(2, Math.round((val / maxVal) * 100));
+                    const x = 20 + idx * barWidth;
+                    return (_jsxs("g", { children: [_jsx("rect", { x: x + 4, y: 115 - h, width: Math.max(8, barWidth - 8), height: h, rx: "3", fill: "#4f46e5", children: _jsx("title", { children: `${label}: ${val}${data.unit ? ` ${data.unit}` : ''}` }) }), _jsx("text", { x: x + barWidth / 2, y: 132, textAnchor: "middle", fontSize: "8", fill: "currentColor", className: "text-gray-500", children: label.length > 8 ? `${label.slice(0, 8)}…` : label })] }, `${label}-${idx}`));
+                }) })] }));
+}
 function extractExcelPayload(raw, defaultTitle) {
     const match = raw.match(EXCEL_BLOCK_RE);
     if (!match)
@@ -266,7 +364,7 @@ const IconClose = () => (_jsxs("svg", { className: "h-4 w-4", viewBox: "0 0 24 2
 const IconSend = () => (_jsxs("svg", { className: "h-4 w-4", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "m22 2-7 20-4-9-9-4Z" }), _jsx("path", { d: "M22 2 11 13" })] }));
 const IconRetry = () => (_jsxs("svg", { className: "h-3.5 w-3.5", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" }), _jsx("path", { d: "M21 3v5h-5" })] }));
 const IconSheet = () => (_jsxs("svg", { className: "h-3.5 w-3.5", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" }), _jsx("path", { d: "M14 2v4a2 2 0 0 0 2 2h4" }), _jsx("path", { d: "M8 13h2" }), _jsx("path", { d: "M14 13h2" }), _jsx("path", { d: "M8 17h2" }), _jsx("path", { d: "M14 17h2" })] }));
-export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoading, accessDenied = null, onBack, fallbackBackPath = '/dashboard', defaultTitle, labels: labelOverrides, }) {
+export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoading, accessDenied = null, onBack, fallbackBackPath = '/dashboard', defaultTitle, labels: labelOverrides, renderChart, }) {
     const labels = {
         ...DEFAULT_ASSISTANT_LABELS,
         ...(defaultTitle ? { defaultTitle } : {}),
@@ -583,9 +681,13 @@ export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoa
                                                 : enabled
                                                     ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
                                                     : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'}`, children: [_jsx("span", { className: `h-1.5 w-1.5 rounded-full ${statusLoading || accessLoading ? 'bg-gray-400' : enabled ? 'bg-emerald-500' : 'bg-amber-500'}` }), statusLoading || accessLoading ? labels.statusChecking : enabled ? labels.statusActive : labels.statusInactive] })] })] }), !statusLoading && !accessLoading && !enabled && (_jsx("div", { className: "shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300", children: labels.bannerDisabled })), !statusLoading && !accessLoading && enabled && inputDisabled && (_jsx("div", { className: "shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300", children: labels.bannerInputDisabled })), !statusLoading && !accessLoading && enabled && !inputDisabled && statusData?.busy && !isSendingInActiveSession && (_jsx("div", { className: "shrink-0 border-b border-sky-200 bg-sky-50 px-4 py-1.5 text-xs font-medium text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300", children: labels.queueBusyBanner })), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-gray-50/70 p-4 dark:bg-gray-950/40", children: [loadingSession ? (_jsx("div", { className: "m-auto text-center text-sm text-gray-500 dark:text-gray-400", children: labels.loadingSession })) : messages.length === 0 ? (_jsx("div", { className: "m-auto text-center text-sm text-gray-500 dark:text-gray-400", children: labels.emptyMessages })) : (messages.map((msg, idx) => {
-                                    const parsed = msg.role === 'assistant'
+                                    const excelParsed = msg.role === 'assistant'
                                         ? extractExcelPayload(msg.text, labels.defaultExcelTitle)
                                         : { cleanText: msg.text, excel: null };
+                                    const chartParsed = msg.role === 'assistant'
+                                        ? extractChartPayload(excelParsed.cleanText, labels.defaultChartTitle)
+                                        : { cleanText: excelParsed.cleanText, chart: null };
+                                    const parsed = { cleanText: chartParsed.cleanText, excel: excelParsed.excel, chart: chartParsed.chart };
                                     const lastUserText = msg.role === 'error'
                                         ? [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text
                                         : undefined;
@@ -593,7 +695,7 @@ export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoa
                                                             ? 'rounded-br-sm bg-brand-500 text-white shadow-xs'
                                                             : msg.role === 'error'
                                                                 ? 'rounded-bl-sm border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
-                                                                : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100'}`, children: renderMessageBlocks(parsed.cleanText, msg.role === 'user') }), msg.role === 'error' && lastUserText && !inputDisabled && (_jsx("button", { type: "button", onClick: () => void sendPrompt(lastUserText), disabled: !enabled || sending, "aria-label": labels.retry, title: labels.retry, className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40", children: _jsx(IconRetry, {}) }))] }), parsed.excel && (_jsxs("button", { type: "button", onClick: () => void handleDownloadExcel(msg.id, parsed.excel), disabled: downloadingId === msg.id, className: "mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70", children: [_jsx(IconSheet, {}), _jsx("span", { children: downloadingId === msg.id
+                                                                : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100'}`, children: renderMessageBlocks(parsed.cleanText, msg.role === 'user') }), msg.role === 'error' && lastUserText && !inputDisabled && (_jsx("button", { type: "button", onClick: () => void sendPrompt(lastUserText), disabled: !enabled || sending, "aria-label": labels.retry, title: labels.retry, className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40", children: _jsx(IconRetry, {}) }))] }), parsed.chart && (_jsx("div", { className: "mt-2 w-full max-w-[92%] sm:max-w-[82%]", children: renderChart ? renderChart(parsed.chart) : _jsx(FallbackAssistantChart, { data: parsed.chart }) })), parsed.excel && (_jsxs("button", { type: "button", onClick: () => void handleDownloadExcel(msg.id, parsed.excel), disabled: downloadingId === msg.id, className: "mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70", children: [_jsx(IconSheet, {}), _jsx("span", { children: downloadingId === msg.id
                                                             ? labels.preparingExcel
                                                             : `${labels.downloadExcelPrefix} (${parsed.excel.rows.length} ${labels.downloadExcelSuffix})` })] })), msg.durationMs !== undefined && (_jsxs("span", { className: "mt-1 px-1 text-[11px] text-gray-400 dark:text-gray-500", children: [(msg.durationMs / 1000).toFixed(1), "s"] }))] }, msg.id));
                                 })), isSendingInActiveSession && (_jsx("div", { className: "flex items-start", children: _jsxs("div", { className: "inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-2.5 text-xs text-gray-600 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300", children: [_jsxs("span", { className: "inline-flex items-center gap-1", children: [_jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.3s]" }), _jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.15s]" }), _jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500" })] }), _jsx("span", { className: "font-medium", children: queuedOnSend && loadingElapsed < 5
