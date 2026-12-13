@@ -225,15 +225,21 @@ function renderMessageBlocks(text, isUser) {
             blocks.push(_jsx("ul", { className: "my-1 list-disc space-y-0.5 pl-5", children: items.map((item, li) => (_jsx("li", { className: "break-words", children: renderMessageText(item, isUser) }, li))) }, `ul-${i}`));
             continue;
         }
-        // Ordered list (1. item, 2) item)
+        // Ordered list (1. item, 2) item) with optional indented sub-bullets
         if (/^\d+[.)]\s+/.test(trimmed)) {
             flushText(`t-${i}`);
             const items = [];
             while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-                items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
+                const textLine = lines[i].replace(/^\s*\d+[.)]\s+/, '');
                 i++;
+                const children = [];
+                while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+                    children.push(lines[i].replace(/^\s+[-*]\s+/, ''));
+                    i++;
+                }
+                items.push({ text: textLine, children });
             }
-            blocks.push(_jsx("ol", { className: "my-1 list-decimal space-y-0.5 pl-5", children: items.map((item, li) => (_jsx("li", { className: "break-words", children: renderMessageText(item, isUser) }, li))) }, `ol-${i}`));
+            blocks.push(_jsx("ol", { className: "my-1 list-decimal space-y-1 pl-5", children: items.map((item, li) => (_jsxs("li", { className: "break-words", children: [renderMessageText(item.text, isUser), item.children.length > 0 && (_jsx("ul", { className: "mt-0.5 list-disc space-y-0.5 pl-4", children: item.children.map((child, ci) => (_jsx("li", { className: "break-words", children: renderMessageText(child, isUser) }, ci))) }))] }, li))) }, `ol-${i}`));
             continue;
         }
         textBuf.push(lines[i]);
@@ -560,7 +566,7 @@ export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoa
                                     const lastUserText = msg.role === 'error'
                                         ? [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text
                                         : undefined;
-                                    return (_jsxs("div", { className: `group flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`, children: [_jsxs("div", { className: "flex max-w-[85%] items-center gap-1.5 sm:max-w-[75%]", children: [msg.role === 'user' && !inputDisabled && (_jsx("button", { type: "button", onClick: () => void sendPrompt(msg.text), disabled: !enabled || sending, "aria-label": labels.resend, title: labels.resend, className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 opacity-100 transition hover:bg-gray-200/70 hover:text-gray-700 disabled:opacity-40 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200", children: _jsx(IconRetry, {}) })), _jsx("div", { className: `min-w-0 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${msg.role === 'user'
+                                    return (_jsxs("div", { className: `group flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`, children: [_jsxs("div", { className: "flex max-w-[85%] items-center gap-1.5 sm:max-w-[75%]", children: [msg.role === 'user' && !inputDisabled && (_jsx("button", { type: "button", onClick: () => void sendPrompt(msg.text), disabled: !enabled || sending, "aria-label": labels.resend, title: labels.resend, className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 opacity-100 transition hover:bg-gray-200/70 hover:text-gray-700 disabled:opacity-40 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200", children: _jsx(IconRetry, {}) })), _jsx("div", { className: `min-w-0 break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${msg.role === 'user'
                                                             ? 'rounded-br-sm bg-brand-500 text-white shadow-xs'
                                                             : msg.role === 'error'
                                                                 ? 'rounded-bl-sm border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
