@@ -48,3 +48,5 @@ GRANT USAGE ON SCHEMA public TO mcp_readonly_kingmobilindo;
 -- GRANT SELECT ON TABLE public.invoices TO mcp_readonly_kingmobilindo;
 -- GRANT SELECT ON TABLE public.sf_disbursements TO mcp_readonly_kingmobilindo;
 -- GRANT SELECT ON TABLE public.approval_requests TO mcp_readonly_kingmobilindo;
+-- Safe column-level grant on users (NO password_hash, email, phone, username, is_superuser):
+-- GRANT SELECT (id, code, first_name, last_name, role, branch_id, is_active) ON TABLE public.users TO mcp_readonly_kingmobilindo;
