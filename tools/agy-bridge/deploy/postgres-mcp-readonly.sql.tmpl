@@ -29,9 +29,22 @@ REVOKE ALL ON SCHEMA public FROM mcp_readonly_kingmobilindo;
 GRANT USAGE ON SCHEMA public TO mcp_readonly_kingmobilindo;
 
 -- Explicitly grant SELECT ONLY on approved, non-PII tables/views.
--- NEVER grant SELECT on users (password hashes), auth tokens, sessions,
--- or tables containing KTP/phone/address PII unless strictly masked in a view.
--- Example (uncomment and adjust after reviewing real schema):
--- GRANT SELECT ON TABLE public.brands TO mcp_readonly_kingmobilindo;
+-- EXCLUDED by default (auth/PII/internal):
+--   public.users, public.auth_refresh_sessions, public.auth_login_rate_limits,
+--   public.user_allowed_owners, public.push_subscriptions,
+--   public.push_notification_outbox, public.customers
+--
+-- Review and uncomment the approved tables below before running manually:
 -- GRANT SELECT ON TABLE public.branches TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.brands TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.expense_vendors TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.financing_providers TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.payment_methods TO mcp_readonly_kingmobilindo;
 -- GRANT SELECT ON TABLE public.stock_units TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.stock_unit_expenses TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.stock_unit_branch_checks TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.sales_transactions TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.sales_payments TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.invoices TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.sf_disbursements TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.approval_requests TO mcp_readonly_kingmobilindo;

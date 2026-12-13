@@ -233,11 +233,11 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 
 	// Never pass --dangerously-skip-permissions.
 	// Always disable slash commands for untrusted user prompts.
-	// Pass the prompt via stdin (never as a CLI argument) to prevent flag injection.
+	// Use stream-json via stdin so the prompt never appears in CLI args or triggers flag injection.
 	args := []string{
-		"-p",
 		"--disable-slash-commands",
-		"--output-format", "json",
+		"--input-format", "stream-json",
+		"--output-format", "stream-json",
 		"--print-timeout", b.cfg.Timeout.String(),
 	}
 
@@ -248,8 +248,13 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 		}
 	}
 
+	ndjsonPayload, err := encodeStreamJSONPrompt(req.Prompt)
+	if err != nil {
+		return jobResult{status: http.StatusInternalServerError, durationMs: time.Since(start).Milliseconds(), errMsg: "failed to encode prompt"}
+	}
+
 	cmd := exec.CommandContext(ctx, b.cfg.AgyBin, args...)
-	cmd.Stdin = strings.NewReader(req.Prompt)
+	cmd.Stdin = bytes.NewReader(ndjsonPayload)
 	cmd.Env = minimalEnv()
 	// Place subprocess in its own process group so timeout kills MCP children too.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -265,7 +270,7 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 
-	err := cmd.Run()
+	err = cmd.Run()
 	durationMs := time.Since(start).Milliseconds()
 
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -304,12 +309,54 @@ func (b *Bridge) authorized(r *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(b.cfg.Token)) == 1
 }
 
-// extractReply attempts to read the assistant response from agy's JSON output,
-// falling back to trimmed plain text if the JSON shape differs across CLI versions.
+// encodeStreamJSONPrompt wraps the user prompt into a single NDJSON message
+// accepted by `agy --input-format stream-json`.
+func encodeStreamJSONPrompt(prompt string) ([]byte, error) {
+	msg := map[string]any{
+		"type": "user",
+		"message": map[string]any{
+			"role": "user",
+			"content": []map[string]string{
+				{"type": "text", "text": prompt},
+			},
+		},
+	}
+	raw, err := json.Marshal(msg)
+	if err != nil {
+		return nil, err
+	}
+	return append(raw, '\n'), nil
+}
+
+// extractReply reads the assistant response from agy's stream-json NDJSON output
+// (looking for the final {"event":"result","result":{"response":...}} line),
+// falling back to single-object JSON or trimmed plain text if the shape differs.
 func extractReply(raw []byte) string {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
 		return ""
+	}
+	var lastResult string
+	for _, line := range bytes.Split(trimmed, []byte("\n")) {
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 {
+			continue
+		}
+		var ev struct {
+			Event  string `json:"event"`
+			Result struct {
+				Status   string `json:"status"`
+				Response string `json:"response"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal(line, &ev); err == nil && ev.Event == "result" {
+			if strings.TrimSpace(ev.Result.Response) != "" {
+				lastResult = strings.TrimSpace(ev.Result.Response)
+			}
+		}
+	}
+	if lastResult != "" {
+		return lastResult
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(trimmed, &payload); err == nil {

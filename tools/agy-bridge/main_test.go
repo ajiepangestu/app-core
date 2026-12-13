@@ -97,8 +97,9 @@ for arg in "$@"; do
     exit 9
   fi
 done
-prompt=$(cat)
-printf '{"result":"echo:%s"}\n' "$prompt"
+line=$(cat)
+printf '{"event":"progress","text":"thinking"}\n'
+printf '{"event":"result","result":{"status":"SUCCESS","response":%s}}\n' "$(printf '%s' "$line" | sed 's/.*"text"://; s/}\]}]}$//')"
 `)
 	b, stop := testBridge(t, mock, 2, 5*time.Second)
 	defer stop()
@@ -116,8 +117,15 @@ printf '{"result":"echo:%s"}\n' "$prompt"
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if resp.Reply != "echo:"+evilPrompt {
+	if resp.Reply != evilPrompt {
 		t.Fatalf("unexpected reply: %q", resp.Reply)
+	}
+}
+
+func TestExtractReplyStreamJSON(t *testing.T) {
+	raw := []byte("{\"event\":\"chunk\",\"text\":\"partial\"}\n{\"event\":\"result\",\"result\":{\"status\":\"SUCCESS\",\"response\":\"Halo dari agy\"}}\n")
+	if got := extractReply(raw); got != "Halo dari agy" {
+		t.Fatalf("expected %q, got %q", "Halo dari agy", got)
 	}
 }
 
