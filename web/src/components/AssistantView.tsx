@@ -1,7 +1,5 @@
 'use client'
 
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface AssistantFetcherParams {
@@ -16,6 +14,7 @@ export interface AssistantViewProps {
   hasAccess: boolean
   accessLoading: boolean
   accessDenied?: ReactNode
+  onBack?: () => void
   fallbackBackPath?: string
   defaultTitle?: string
 }
@@ -121,7 +120,7 @@ function renderMessageText(rawText: string, isUser: boolean): ReactNode {
       const href = match[2]
       if (href.startsWith('/') && !href.startsWith('//')) {
         nodes.push(
-          <Link
+          <a
             key={`l-${idx}-${href}`}
             href={href}
             className={`underline underline-offset-2 font-medium transition ${
@@ -131,7 +130,7 @@ function renderMessageText(rawText: string, isUser: boolean): ReactNode {
             }`}
           >
             {label}
-          </Link>,
+          </a>,
         )
       } else {
         nodes.push(match[0])
@@ -290,10 +289,10 @@ export function AssistantView({
   hasAccess,
   accessLoading,
   accessDenied = null,
+  onBack,
   fallbackBackPath = '/dashboard',
   defaultTitle = 'Asisten',
 }: AssistantViewProps) {
-  const router = useRouter()
   const [statusData, setStatusData] = useState<StatusResponse | null>(null)
   const [statusLoading, setStatusLoading] = useState(true)
   const [sessionScope, setSessionScope] = useState<'all' | 'mine'>('all')
@@ -419,10 +418,12 @@ export function AssistantView({
   const showUserCodeBadge = Boolean(sessionsData.is_superuser ?? isSuperuser)
 
   function handleBack() {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back()
-    } else {
-      router.push(fallbackBackPath)
+    if (onBack) {
+      onBack()
+    } else if (typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back()
+    } else if (typeof window !== 'undefined') {
+      window.location.href = fallbackBackPath
     }
   }
 
