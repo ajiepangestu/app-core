@@ -202,7 +202,10 @@ function renderMessageBlocks(text: string, isUser: boolean): ReactNode {
   }
 
   while (i < lines.length) {
-    if (lines[i].trim().startsWith('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+    const trimmed = lines[i].trim()
+
+    // Markdown table
+    if (trimmed.startsWith('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
       flushText(`t-${i}`)
       const headers = parseTableCells(lines[i])
       const aligns = parseTableCells(lines[i + 1]).map(alignClass)
@@ -246,6 +249,78 @@ function renderMessageBlocks(text: string, isUser: boolean): ReactNode {
       )
       continue
     }
+
+    // Horizontal rule (---, ***, ___)
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      flushText(`t-${i}`)
+      blocks.push(
+        <hr key={`hr-${i}`} className={isUser ? 'my-2 border-white/30' : 'my-2 border-gray-200 dark:border-gray-700'} />,
+      )
+      i++
+      continue
+    }
+
+    // Heading (#, ##, ###, ####)
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/)
+    if (headingMatch) {
+      flushText(`t-${i}`)
+      const level = headingMatch[1].length
+      const content = headingMatch[2]
+      const cls =
+        level === 1
+          ? 'mt-2 mb-1 text-base font-bold leading-snug'
+          : level === 2
+            ? 'mt-2 mb-1 text-sm font-bold leading-snug'
+            : 'mt-1.5 mb-0.5 text-[13px] font-semibold leading-snug'
+      blocks.push(
+        <div key={`h-${i}`} className={cls}>
+          {renderMessageText(content, isUser)}
+        </div>,
+      )
+      i++
+      continue
+    }
+
+    // Unordered list (- item or * item)
+    if (/^[-*]\s+/.test(trimmed)) {
+      flushText(`t-${i}`)
+      const items: string[] = []
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*]\s+/, ''))
+        i++
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="my-1 list-disc space-y-0.5 pl-5">
+          {items.map((item, li) => (
+            <li key={li} className="break-words">
+              {renderMessageText(item, isUser)}
+            </li>
+          ))}
+        </ul>,
+      )
+      continue
+    }
+
+    // Ordered list (1. item, 2) item)
+    if (/^\d+[.)]\s+/.test(trimmed)) {
+      flushText(`t-${i}`)
+      const items: string[] = []
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''))
+        i++
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="my-1 list-decimal space-y-0.5 pl-5">
+          {items.map((item, li) => (
+            <li key={li} className="break-words">
+              {renderMessageText(item, isUser)}
+            </li>
+          ))}
+        </ol>,
+      )
+      continue
+    }
+
     textBuf.push(lines[i])
     i++
   }
