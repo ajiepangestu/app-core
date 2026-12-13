@@ -82,7 +82,8 @@ func TestTrustedProxySettings(t *testing.T) {
 }
 
 func TestRegisterSwaggerDisabledInProductionAndRedirectsInDev(t *testing.T) {
-	prodApp := NewApp(Options{AppName: "prod", AppEnv: "production", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	origins := []string{"http://localhost:3000"}
+	prodApp := NewApp(Options{AppName: "prod", AppEnv: "production", CORSAllowedOrigins: origins, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	RegisterSwagger(prodApp, "production", "Prod API")
 	RegisterNotFound(prodApp)
 	resp, err := prodApp.Test(httptest.NewRequest(http.MethodGet, "/api/schema/swagger-ui", nil))
@@ -94,7 +95,7 @@ func TestRegisterSwaggerDisabledInProductionAndRedirectsInDev(t *testing.T) {
 		t.Fatalf("prod swagger status = %d, want 404", resp.StatusCode)
 	}
 
-	devApp := NewApp(Options{AppName: "dev", AppEnv: "development", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	devApp := NewApp(Options{AppName: "dev", AppEnv: "development", CORSAllowedOrigins: origins, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	RegisterSwagger(devApp, "development", "")
 	for _, path := range []string{"/swagger", "/docs"} {
 		r, err := devApp.Test(httptest.NewRequest(http.MethodGet, path, nil))
@@ -116,7 +117,7 @@ func TestRegisterDiagnosticsWithMiddleware(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := NewApp(Options{AppName: "mw", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	app := NewApp(Options{AppName: "mw", CORSAllowedOrigins: []string{"http://localhost:3000"}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	called := false
 	mw := func(c fiber.Ctx) error {
 		called = true
