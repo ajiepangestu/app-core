@@ -52,6 +52,7 @@ type Options struct {
 	RatePerMin    int
 	InputDisabled bool
 	PromptGuide   string
+	AllowedRoles  []string
 }
 
 type Handler struct {
@@ -76,6 +77,20 @@ func NewHandler(opts Options) *Handler {
 	}
 	if strings.TrimSpace(opts.PromptGuide) == "" {
 		opts.PromptGuide = DefaultPromptGuide
+	}
+	if len(opts.AllowedRoles) == 0 {
+		opts.AllowedRoles = []string{"admin"}
+	} else {
+		norm := make([]string, 0, len(opts.AllowedRoles))
+		for _, r := range opts.AllowedRoles {
+			if v := strings.ToLower(strings.TrimSpace(r)); v != "" {
+				norm = append(norm, v)
+			}
+		}
+		if len(norm) == 0 {
+			norm = []string{"admin"}
+		}
+		opts.AllowedRoles = norm
 	}
 	return &Handler{opts: opts}
 }
@@ -105,11 +120,16 @@ func (h *Handler) requireAccess(checker rbac.SuperuserChecker) fiber.Handler {
 			return c.Next()
 		}
 		if h.opts.Repo != nil {
-			if role, err := h.opts.Repo.UserRole(c.Context(), userID); err == nil && role == "admin" {
-				return c.Next()
+			if role, err := h.opts.Repo.UserRole(c.Context(), userID); err == nil {
+				normRole := strings.ToLower(strings.TrimSpace(role))
+				for _, allowed := range h.opts.AllowedRoles {
+					if normRole == allowed {
+						return c.Next()
+					}
+				}
 			}
 		}
-		return problem.New("auth.forbidden", "Akses Asisten hanya untuk superuser dan admin.")
+		return problem.New("auth.forbidden", "Akses Asisten hanya untuk superuser dan "+strings.Join(h.opts.AllowedRoles, "/")+".")
 	}
 }
 
