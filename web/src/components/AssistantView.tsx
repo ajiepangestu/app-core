@@ -1117,7 +1117,10 @@ export function AssistantView({
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="shrink-0 border-t border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900">
+          <form
+            onSubmit={handleSubmit}
+            className="sticky bottom-0 z-10 shrink-0 border-t border-gray-200 bg-white p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] lg:static lg:pb-2.5 dark:border-gray-800 dark:bg-gray-900"
+          >
             <div className="flex items-end gap-1.5 rounded-xl border border-gray-300 bg-gray-50/70 p-1 transition focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-800/80 dark:focus-within:border-brand-500 dark:focus-within:bg-gray-800">
               <textarea
                 value={prompt}
