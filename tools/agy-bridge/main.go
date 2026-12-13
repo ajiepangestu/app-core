@@ -1,0 +1,448 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+)
+
+type Config struct {
+	ListenAddr      string
+	Token           string
+	AllowedTenants  map[string]struct{}
+	AgyBin          string
+	SettingsDir     string
+	MaxQueue        int
+	Timeout         time.Duration
+	MaxOutputBytes  int64
+	MaxPromptBytes  int
+}
+
+func loadConfig() (Config, error) {
+	token := strings.TrimSpace(os.Getenv("AGY_BRIDGE_TOKEN"))
+	if len(token) < 16 {
+		return Config{}, errors.New("AGY_BRIDGE_TOKEN must be set and at least 16 characters")
+	}
+
+	tenants := parseTenants(envOr("AGY_BRIDGE_ALLOWED_TENANTS", "kingmobilindo"))
+	if len(tenants) == 0 {
+		return Config{}, errors.New("AGY_BRIDGE_ALLOWED_TENANTS must contain at least one tenant")
+	}
+
+	maxQueue, err := envInt("AGY_BRIDGE_MAX_QUEUE", 5, 1, 50)
+	if err != nil {
+		return Config{}, err
+	}
+	timeout, err := envDuration("AGY_BRIDGE_TIMEOUT", 60*time.Second, 5*time.Second, 5*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+	maxOutput, err := envInt("AGY_BRIDGE_MAX_OUTPUT_BYTES", 1<<20, 1024, 10<<20)
+	if err != nil {
+		return Config{}, err
+	}
+	maxPrompt, err := envInt("AGY_BRIDGE_MAX_PROMPT_BYTES", 8192, 64, 65536)
+	if err != nil {
+		return Config{}, err
+	}
+
+	return Config{
+		ListenAddr:     envOr("AGY_BRIDGE_LISTEN", "127.0.0.1:8099"),
+		Token:          token,
+		AllowedTenants: tenants,
+		AgyBin:         envOr("AGY_BRIDGE_BIN", "agy"),
+		SettingsDir:    strings.TrimSpace(os.Getenv("AGY_BRIDGE_SETTINGS_DIR")),
+		MaxQueue:       maxQueue,
+		Timeout:        timeout,
+		MaxOutputBytes: int64(maxOutput),
+		MaxPromptBytes: maxPrompt,
+	}, nil
+}
+
+type ChatRequest struct {
+	TenantID string `json:"tenant_id"`
+	UserID   uint   `json:"user_id"`
+	Prompt   string `json:"prompt"`
+}
+
+type ChatResponse struct {
+	Reply      string `json:"reply"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+type errorResponse struct {
+	Error string `json:"error"`
+}
+
+type job struct {
+	ctx  context.Context
+	req  ChatRequest
+	done chan jobResult
+}
+
+type jobResult struct {
+	reply      string
+	durationMs int64
+	status     int
+	errMsg     string
+}
+
+type Bridge struct {
+	cfg    Config
+	logger *slog.Logger
+	queue  chan job
+	busy   atomic.Bool
+	wg     sync.WaitGroup
+}
+
+func NewBridge(cfg Config, logger *slog.Logger) *Bridge {
+	return &Bridge{
+		cfg:    cfg,
+		logger: logger,
+		queue:  make(chan job, cfg.MaxQueue),
+	}
+}
+
+func (b *Bridge) StartWorker(ctx context.Context) {
+	b.wg.Add(1)
+	go func() {
+		defer b.wg.Done()
+		for {
+			select {
+			case <-ctx.Done():
+				// Drain queued jobs with 503.
+				for {
+					select {
+					case j := <-b.queue:
+						j.done <- jobResult{status: http.StatusServiceUnavailable, errMsg: "bridge shutting down"}
+					default:
+						return
+					}
+				}
+			case j := <-b.queue:
+				b.busy.Store(true)
+				res := b.execute(j.ctx, j.req)
+				b.busy.Store(false)
+				j.done <- res
+			}
+		}
+	}()
+}
+
+func (b *Bridge) Wait() {
+	b.wg.Wait()
+}
+
+func (b *Bridge) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", b.handleHealth)
+	mux.HandleFunc("POST /v1/chat", b.handleChat)
+	return mux
+}
+
+func (b *Bridge) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	_, err := exec.LookPath(b.cfg.AgyBin)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":        "ok",
+		"agy_available": err == nil,
+		"busy":          b.busy.Load(),
+		"queue_len":     len(b.queue),
+		"queue_cap":     cap(b.queue),
+	})
+}
+
+func (b *Bridge) handleChat(w http.ResponseWriter, r *http.Request) {
+	if !b.authorized(r) {
+		writeJSON(w, http.StatusUnauthorized, errorResponse{Error: "unauthorized"})
+		return
+	}
+
+	// Limit request body size to avoid memory spikes.
+	r.Body = http.MaxBytesReader(w, r.Body, int64(b.cfg.MaxPromptBytes)+4096)
+	var req ChatRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid request body"})
+		return
+	}
+
+	req.TenantID = strings.TrimSpace(strings.ToLower(req.TenantID))
+	if _, ok := b.cfg.AllowedTenants[req.TenantID]; !ok {
+		writeJSON(w, http.StatusForbidden, errorResponse{Error: "tenant not allowed"})
+		return
+	}
+	req.Prompt = strings.TrimSpace(req.Prompt)
+	if req.Prompt == "" {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "prompt is required"})
+		return
+	}
+	if len(req.Prompt) > b.cfg.MaxPromptBytes {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "prompt exceeds maximum length"})
+		return
+	}
+
+	j := job{
+		ctx:  r.Context(),
+		req:  req,
+		done: make(chan jobResult, 1),
+	}
+
+	select {
+	case b.queue <- j:
+	default:
+		writeJSON(w, http.StatusTooManyRequests, errorResponse{Error: "bridge queue is full, please retry shortly"})
+		return
+	}
+
+	select {
+	case res := <-j.done:
+		if res.status != http.StatusOK {
+			writeJSON(w, res.status, errorResponse{Error: res.errMsg})
+			return
+		}
+		writeJSON(w, http.StatusOK, ChatResponse{
+			Reply:      res.reply,
+			DurationMs: res.durationMs,
+		})
+	case <-r.Context().Done():
+		writeJSON(w, http.StatusGatewayTimeout, errorResponse{Error: "request canceled or timed out"})
+	}
+}
+
+func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(parentCtx, b.cfg.Timeout)
+	defer cancel()
+
+	// Never pass --dangerously-skip-permissions.
+	// Always disable slash commands for untrusted user prompts.
+	// Pass the prompt via stdin (never as a CLI argument) to prevent flag injection.
+	args := []string{
+		"-p",
+		"--disable-slash-commands",
+		"--output-format", "json",
+		"--print-timeout", b.cfg.Timeout.String(),
+	}
+
+	if b.cfg.SettingsDir != "" {
+		settingsPath := filepath.Join(b.cfg.SettingsDir, req.TenantID+".settings.json")
+		if info, err := os.Stat(settingsPath); err == nil && !info.IsDir() {
+			args = append(args, "--settings", settingsPath)
+		}
+	}
+
+	cmd := exec.CommandContext(ctx, b.cfg.AgyBin, args...)
+	cmd.Stdin = strings.NewReader(req.Prompt)
+	cmd.Env = minimalEnv()
+	// Place subprocess in its own process group so timeout kills MCP children too.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+
+	stdout := newLimitBuffer(b.cfg.MaxOutputBytes)
+	stderr := newLimitBuffer(64 << 10)
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+
+	err := cmd.Run()
+	durationMs := time.Since(start).Milliseconds()
+
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		b.logger.Warn("agy timeout", "tenant", req.TenantID, "user_id", req.UserID, "duration_ms", durationMs)
+		return jobResult{status: http.StatusGatewayTimeout, durationMs: durationMs, errMsg: "agy execution timed out"}
+	}
+	if err != nil {
+		b.logger.Error("agy failed", "tenant", req.TenantID, "user_id", req.UserID, "duration_ms", durationMs, "err", err)
+		return jobResult{status: http.StatusBadGateway, durationMs: durationMs, errMsg: "agy execution failed"}
+	}
+
+	reply := extractReply(stdout.Bytes())
+	if reply == "" {
+		b.logger.Warn("agy empty output", "tenant", req.TenantID, "user_id", req.UserID, "duration_ms", durationMs)
+		return jobResult{status: http.StatusBadGateway, durationMs: durationMs, errMsg: "empty response from agy"}
+	}
+
+	b.logger.Info("agy completed", "tenant", req.TenantID, "user_id", req.UserID, "duration_ms", durationMs, "reply_bytes", len(reply))
+	return jobResult{
+		reply:      reply,
+		durationMs: durationMs,
+		status:     http.StatusOK,
+	}
+}
+
+func (b *Bridge) authorized(r *http.Request) bool {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	const prefix = "Bearer "
+	if !strings.HasPrefix(auth, prefix) {
+		return false
+	}
+	got := strings.TrimSpace(strings.TrimPrefix(auth, prefix))
+	if len(got) != len(b.cfg.Token) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(b.cfg.Token)) == 1
+}
+
+// extractReply attempts to read the assistant response from agy's JSON output,
+// falling back to trimmed plain text if the JSON shape differs across CLI versions.
+func extractReply(raw []byte) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return ""
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(trimmed, &payload); err == nil {
+		for _, key := range []string{"result", "response", "text", "content", "message"} {
+			if v, ok := payload[key].(string); ok && strings.TrimSpace(v) != "" {
+				return strings.TrimSpace(v)
+			}
+		}
+	}
+	return string(trimmed)
+}
+
+func minimalEnv() []string {
+	keys := []string{"PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"}
+	env := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if v, ok := os.LookupEnv(k); ok {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
+type limitBuffer struct {
+	buf bytes.Buffer
+	max int64
+}
+
+func newLimitBuffer(max int64) *limitBuffer {
+	return &limitBuffer{max: max}
+}
+
+func (l *limitBuffer) Write(p []byte) (int, error) {
+	rem := l.max - int64(l.buf.Len())
+	if rem <= 0 {
+		return len(p), nil
+	}
+	if int64(len(p)) > rem {
+		l.buf.Write(p[:rem])
+		return len(p), nil
+	}
+	return l.buf.Write(p)
+}
+
+func (l *limitBuffer) Bytes() []byte {
+	return l.buf.Bytes()
+}
+
+func parseTenants(raw string) map[string]struct{} {
+	out := make(map[string]struct{})
+	for _, part := range strings.Split(raw, ",") {
+		t := strings.TrimSpace(strings.ToLower(part))
+		if t != "" {
+			out[t] = struct{}{}
+		}
+	}
+	return out
+}
+
+func envOr(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func envInt(key string, fallback, minVal, maxVal int) (int, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < minVal || v > maxVal {
+		return 0, fmt.Errorf("%s must be an integer between %d and %d", key, minVal, maxVal)
+	}
+	return v, nil
+}
+
+func envDuration(key string, fallback, minVal, maxVal time.Duration) (time.Duration, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	v, err := time.ParseDuration(raw)
+	if err != nil || v < minVal || v > maxVal {
+		return 0, fmt.Errorf("%s must be a duration between %s and %s", key, minVal, maxVal)
+	}
+	return v, nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	cfg, err := loadConfig()
+	if err != nil {
+		logger.Error("invalid config", "err", err)
+		os.Exit(1)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	bridge := NewBridge(cfg, logger)
+	bridge.StartWorker(ctx)
+
+	srv := &http.Server{
+		Addr:              cfg.ListenAddr,
+		Handler:           bridge.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      cfg.Timeout + 30*time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go func() {
+		logger.Info("agy-bridge listening", "addr", cfg.ListenAddr, "max_queue", cfg.MaxQueue, "timeout", cfg.Timeout.String())
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("http server error", "err", err)
+			stop()
+		}
+	}()
+
+	<-ctx.Done()
+	logger.Info("shutting down agy-bridge")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+	bridge.Wait()
+	_ = io.Discard
+}

@@ -1,0 +1,23 @@
+[Unit]
+Description=agy-bridge (internal sandbox bridge for superuser chat)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pangestu
+Group=pangestu
+WorkingDirectory=/home/pangestu/data/app-core/tools/agy-bridge
+EnvironmentFile=/etc/agy-bridge/agy-bridge.env
+ExecStart=/usr/local/bin/agy-bridge
+Restart=on-failure
+RestartSec=3
+
+# Hard RAM guardrail to protect production containers (postgres, web, api)
+MemoryMax=512M
+MemoryHigh=450M
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

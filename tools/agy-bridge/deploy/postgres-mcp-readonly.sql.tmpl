@@ -1,0 +1,37 @@
+-- TEMPLATE ONLY: Do NOT execute directly on production without explicit review.
+-- Purpose: Create a strictly read-only, connection-limited PostgreSQL role for
+-- the kingmobilindo Postgres MCP sandbox.
+--
+-- Replace <CHANGE_ME_STRONG_PASSWORD> and review the database/table allowlist
+-- before running manually against PostgreSQL.
+
+CREATE ROLE mcp_readonly_kingmobilindo WITH
+  LOGIN
+  PASSWORD '<CHANGE_ME_STRONG_PASSWORD>'
+  CONNECTION LIMIT 3
+  NOSUPERUSER
+  NOCREATEDB
+  NOCREATEROLE
+  NOREPLICATION
+  NOINHERIT;
+
+-- Enforce short read-only transactions and timeouts at the role level.
+ALTER ROLE mcp_readonly_kingmobilindo SET default_transaction_read_only = on;
+ALTER ROLE mcp_readonly_kingmobilindo SET statement_timeout = '8s';
+ALTER ROLE mcp_readonly_kingmobilindo SET idle_in_transaction_session_timeout = '15s';
+
+-- Restrict access strictly to the target tenant database and public schema.
+REVOKE ALL ON DATABASE kingmobilindo FROM mcp_readonly_kingmobilindo;
+GRANT CONNECT ON DATABASE kingmobilindo TO mcp_readonly_kingmobilindo;
+
+\c kingmobilindo
+REVOKE ALL ON SCHEMA public FROM mcp_readonly_kingmobilindo;
+GRANT USAGE ON SCHEMA public TO mcp_readonly_kingmobilindo;
+
+-- Explicitly grant SELECT ONLY on approved, non-PII tables/views.
+-- NEVER grant SELECT on users (password hashes), auth tokens, sessions,
+-- or tables containing KTP/phone/address PII unless strictly masked in a view.
+-- Example (uncomment and adjust after reviewing real schema):
+-- GRANT SELECT ON TABLE public.brands TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.branches TO mcp_readonly_kingmobilindo;
+-- GRANT SELECT ON TABLE public.stock_units TO mcp_readonly_kingmobilindo;
