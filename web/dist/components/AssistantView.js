@@ -109,7 +109,7 @@ function cleanStatusCodes(text) {
 }
 function renderMessageText(rawText, isUser) {
     const text = isUser ? rawText : cleanStatusCodes(rawText);
-    const inlineRe = /\[([^\]]+)\]\((\/[a-zA-Z0-9\-._~:/?#\[\]@!$&'()*+,;=%]*)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+    const inlineRe = /\[([^\]]+)\]\((\/[a-zA-Z0-9\-._~:/?#\[\]@!$&'*+,;=%]*)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
     const nodes = [];
     let lastIndex = 0;
     for (const match of text.matchAll(inlineRe)) {
