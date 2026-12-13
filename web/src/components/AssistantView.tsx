@@ -696,7 +696,13 @@ export function AssistantView({
                       void handleSelectSession(s)
                     }}
                     className={`w-full rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                      confirming ? 'pr-14' : active ? 'pr-8 lg:pr-2.5 lg:group-hover:pr-8' : 'lg:group-hover:pr-8'
+                      !inputDisabled
+                        ? confirming
+                          ? 'pr-14'
+                          : active
+                            ? 'pr-8 lg:pr-2.5 lg:group-hover:pr-8'
+                            : 'lg:group-hover:pr-8'
+                        : ''
                     } ${
                       active
                         ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
@@ -711,7 +717,7 @@ export function AssistantView({
                       </span>
                     )}
                   </button>
-                  {confirming ? (
+                  {!inputDisabled && (confirming ? (
                     <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-white/95 p-0.5 shadow-xs dark:bg-gray-900/95">
                       <button
                         type="button"
@@ -744,7 +750,7 @@ export function AssistantView({
                     >
                       <IconTrash />
                     </button>
-                  )}
+                  ))}
                 </li>
               )
             })}
@@ -894,11 +900,11 @@ export function AssistantView({
                 return (
                   <div key={msg.id} className={`group flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                     <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[75%]">
-                      {msg.role === 'user' && (
+                      {msg.role === 'user' && !inputDisabled && (
                         <button
                           type="button"
                           onClick={() => void sendPrompt(msg.text)}
-                          disabled={!enabled || inputDisabled || sending}
+                          disabled={!enabled || sending}
                           aria-label="Kirim ulang"
                           title="Kirim ulang"
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 opacity-100 transition hover:bg-gray-200/70 hover:text-gray-700 disabled:opacity-40 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
@@ -917,11 +923,11 @@ export function AssistantView({
                       >
                         {renderMessageBlocks(parsed.cleanText, msg.role === 'user')}
                       </div>
-                      {msg.role === 'error' && lastUserText && (
+                      {msg.role === 'error' && lastUserText && !inputDisabled && (
                         <button
                           type="button"
                           onClick={() => void sendPrompt(lastUserText)}
-                          disabled={!enabled || inputDisabled || sending}
+                          disabled={!enabled || sending}
                           aria-label="Coba lagi"
                           title="Coba lagi"
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40"
