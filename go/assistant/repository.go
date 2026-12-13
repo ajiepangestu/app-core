@@ -45,6 +45,7 @@ type AssignableUser struct {
 type Repository struct {
 	db             *gorm.DB
 	userCodeColumn string
+	hasSplitName   bool
 }
 
 func NewRepository(db *gorm.DB) *Repository {
@@ -56,7 +57,12 @@ func NewRepository(db *gorm.DB) *Repository {
 	if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'code'`).Scan(&count).Error; err == nil && count == 0 {
 		col = "username"
 	}
-	return &Repository{db: db, userCodeColumn: col}
+	hasSplitName := true
+	var splitCount int64
+	if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'first_name'`).Scan(&splitCount).Error; err == nil && splitCount == 0 {
+		hasSplitName = false
+	}
+	return &Repository{db: db, userCodeColumn: col, hasSplitName: hasSplitName}
 }
 
 func (r *Repository) codeCol() string {
@@ -129,11 +135,17 @@ func (r *Repository) UserRole(ctx context.Context, userID uint) (string, error) 
 func (r *Repository) ListUsers(ctx context.Context) ([]AssignableUser, error) {
 	var users []AssignableUser
 	col := r.codeCol()
+	nameSelect := "COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name"
+	orderBy := "role ASC, " + col + " ASC, first_name ASC"
+	if !r.hasSplitName {
+		nameSelect = "COALESCE(full_name, '') AS first_name, '' AS last_name"
+		orderBy = "role ASC, " + col + " ASC, full_name ASC"
+	}
 	err := r.db.WithContext(ctx).
 		Table("public.users").
-		Select("id, COALESCE(" + col + ", '') AS code, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name, COALESCE(role, '') AS role").
+		Select("id, COALESCE(" + col + ", '') AS code, " + nameSelect + ", COALESCE(role, '') AS role").
 		Where("is_active = true").
-		Order("role ASC, " + col + " ASC, first_name ASC").
+		Order(orderBy).
 		Find(&users).Error
 	return users, err
 }
