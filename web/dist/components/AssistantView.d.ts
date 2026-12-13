@@ -43,6 +43,8 @@ export interface AssistantLabels {
     loadingStep3: string;
     loadingStep4: string;
     elapsedSuffix: string;
+    queueBusyBanner: string;
+    queueBusyWaiting: string;
 }
 export interface AssistantViewProps {
     fetchWithAuth: (params: AssistantFetcherParams) => Promise<Response>;
