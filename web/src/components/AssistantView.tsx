@@ -42,6 +42,11 @@ export interface AssistantLabels {
   loadSessionError: string
   requestFailedError: string
   networkError: string
+  loadingStep1: string
+  loadingStep2: string
+  loadingStep3: string
+  loadingStep4: string
+  elapsedSuffix: string
 }
 
 const DEFAULT_ASSISTANT_LABELS: AssistantLabels = {
@@ -78,6 +83,11 @@ const DEFAULT_ASSISTANT_LABELS: AssistantLabels = {
   loadSessionError: 'Gagal memuat riwayat sesi.',
   requestFailedError: 'Permintaan gagal diproses.',
   networkError: 'Gagal menghubungi server.',
+  loadingStep1: 'Memahami pertanyaan...',
+  loadingStep2: 'Mencari data di database...',
+  loadingStep3: 'Mengolah & menggabungkan data...',
+  loadingStep4: 'Menyusun jawaban...',
+  elapsedSuffix: 'dtk',
 }
 
 const ASSISTANT_ERROR_MAP: Record<string, string> = {
@@ -519,8 +529,21 @@ export function AssistantView({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [sendingSessionId, setSendingSessionId] = useState<number | null>(null)
+  const [loadingElapsed, setLoadingElapsed] = useState(0)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [assigning, setAssigning] = useState(false)
+
+  useEffect(() => {
+    if (sendingSessionId === null) {
+      setLoadingElapsed(0)
+      return
+    }
+    setLoadingElapsed(0)
+    const timer = window.setInterval(() => {
+      setLoadingElapsed((prev) => prev + 1)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [sendingSessionId])
 
   const activeSessionIdRef = useRef<number | null>(null)
   const didAutoSelectRef = useRef(false)
@@ -1108,10 +1131,24 @@ export function AssistantView({
             )}
             {isSendingInActiveSession && (
               <div className="flex items-start">
-                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s] dark:bg-gray-500" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s] dark:bg-gray-500" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 dark:bg-gray-500" />
+                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-2.5 text-xs text-gray-600 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500" />
+                  </span>
+                  <span className="font-medium">
+                    {loadingElapsed < 3
+                      ? labels.loadingStep1
+                      : loadingElapsed < 8
+                        ? labels.loadingStep2
+                        : loadingElapsed < 16
+                          ? labels.loadingStep3
+                          : labels.loadingStep4}
+                  </span>
+                  <span className="tabular-nums text-[11px] text-gray-400 dark:text-gray-500">
+                    ({loadingElapsed} {labels.elapsedSuffix})
+                  </span>
                 </div>
               </div>
             )}

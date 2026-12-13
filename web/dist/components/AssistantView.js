@@ -35,6 +35,11 @@ const DEFAULT_ASSISTANT_LABELS = {
     loadSessionError: 'Gagal memuat riwayat sesi.',
     requestFailedError: 'Permintaan gagal diproses.',
     networkError: 'Gagal menghubungi server.',
+    loadingStep1: 'Memahami pertanyaan...',
+    loadingStep2: 'Mencari data di database...',
+    loadingStep3: 'Mengolah & menggabungkan data...',
+    loadingStep4: 'Menyusun jawaban...',
+    elapsedSuffix: 'dtk',
 };
 const ASSISTANT_ERROR_MAP = {
     'Assistant access is restricted.': 'Akses Asisten terbatas.',
@@ -276,8 +281,20 @@ export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoa
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [prompt, setPrompt] = useState('');
     const [sendingSessionId, setSendingSessionId] = useState(null);
+    const [loadingElapsed, setLoadingElapsed] = useState(0);
     const [downloadingId, setDownloadingId] = useState(null);
     const [assigning, setAssigning] = useState(false);
+    useEffect(() => {
+        if (sendingSessionId === null) {
+            setLoadingElapsed(0);
+            return;
+        }
+        setLoadingElapsed(0);
+        const timer = window.setInterval(() => {
+            setLoadingElapsed((prev) => prev + 1);
+        }, 1000);
+        return () => window.clearInterval(timer);
+    }, [sendingSessionId]);
     const activeSessionIdRef = useRef(null);
     const didAutoSelectRef = useRef(false);
     useEffect(() => {
@@ -573,5 +590,11 @@ export function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoa
                                                                 : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100'}`, children: renderMessageBlocks(parsed.cleanText, msg.role === 'user') }), msg.role === 'error' && lastUserText && !inputDisabled && (_jsx("button", { type: "button", onClick: () => void sendPrompt(lastUserText), disabled: !enabled || sending, "aria-label": labels.retry, title: labels.retry, className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40", children: _jsx(IconRetry, {}) }))] }), parsed.excel && (_jsxs("button", { type: "button", onClick: () => void handleDownloadExcel(msg.id, parsed.excel), disabled: downloadingId === msg.id, className: "mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70", children: [_jsx(IconSheet, {}), _jsx("span", { children: downloadingId === msg.id
                                                             ? labels.preparingExcel
                                                             : `${labels.downloadExcelPrefix} (${parsed.excel.rows.length} ${labels.downloadExcelSuffix})` })] })), msg.durationMs !== undefined && (_jsxs("span", { className: "mt-1 px-1 text-[11px] text-gray-400 dark:text-gray-500", children: [(msg.durationMs / 1000).toFixed(1), "s"] }))] }, msg.id));
-                                })), isSendingInActiveSession && (_jsx("div", { className: "flex items-start", children: _jsxs("div", { className: "inline-flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400", children: [_jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.3s] dark:bg-gray-500" }), _jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 [animation-delay:-0.15s] dark:bg-gray-500" }), _jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400 dark:bg-gray-500" })] }) }))] }), _jsx("form", { onSubmit: handleSubmit, className: "sticky bottom-0 z-10 shrink-0 border-t border-gray-200 bg-white p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] lg:static lg:pb-2.5 dark:border-gray-800 dark:bg-gray-900", children: _jsxs("div", { className: "flex items-end gap-1.5 rounded-xl border border-gray-300 bg-gray-50/70 p-1 transition focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-800/80 dark:focus-within:border-brand-500 dark:focus-within:bg-gray-800", children: [_jsx("textarea", { value: prompt, onChange: (e) => setPrompt(e.target.value), onKeyDown: handleKeyDown, placeholder: inputDisabled ? labels.bannerInputDisabled : labels.promptPlaceholder, maxLength: 2000, rows: 1, disabled: !enabled || inputDisabled || sending || accessLoading || statusLoading, className: "max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-2.5 py-2 text-sm leading-5 text-gray-900 placeholder:text-gray-400 focus:outline-none disabled:cursor-not-allowed disabled:text-gray-500 dark:text-white dark:placeholder:text-gray-500" }), _jsx("button", { type: "submit", disabled: !canSend, "aria-label": labels.send, title: labels.send, className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white transition hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 dark:disabled:bg-gray-700 dark:disabled:text-gray-500", children: _jsx(IconSend, {}) })] }) })] })] }) }));
+                                })), isSendingInActiveSession && (_jsx("div", { className: "flex items-start", children: _jsxs("div", { className: "inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-2.5 text-xs text-gray-600 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300", children: [_jsxs("span", { className: "inline-flex items-center gap-1", children: [_jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.3s]" }), _jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.15s]" }), _jsx("span", { className: "h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500" })] }), _jsx("span", { className: "font-medium", children: loadingElapsed < 3
+                                                    ? labels.loadingStep1
+                                                    : loadingElapsed < 8
+                                                        ? labels.loadingStep2
+                                                        : loadingElapsed < 16
+                                                            ? labels.loadingStep3
+                                                            : labels.loadingStep4 }), _jsxs("span", { className: "tabular-nums text-[11px] text-gray-400 dark:text-gray-500", children: ["(", loadingElapsed, " ", labels.elapsedSuffix, ")"] })] }) }))] }), _jsx("form", { onSubmit: handleSubmit, className: "sticky bottom-0 z-10 shrink-0 border-t border-gray-200 bg-white p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] lg:static lg:pb-2.5 dark:border-gray-800 dark:bg-gray-900", children: _jsxs("div", { className: "flex items-end gap-1.5 rounded-xl border border-gray-300 bg-gray-50/70 p-1 transition focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-800/80 dark:focus-within:border-brand-500 dark:focus-within:bg-gray-800", children: [_jsx("textarea", { value: prompt, onChange: (e) => setPrompt(e.target.value), onKeyDown: handleKeyDown, placeholder: inputDisabled ? labels.bannerInputDisabled : labels.promptPlaceholder, maxLength: 2000, rows: 1, disabled: !enabled || inputDisabled || sending || accessLoading || statusLoading, className: "max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-2.5 py-2 text-sm leading-5 text-gray-900 placeholder:text-gray-400 focus:outline-none disabled:cursor-not-allowed disabled:text-gray-500 dark:text-white dark:placeholder:text-gray-500" }), _jsx("button", { type: "submit", disabled: !canSend, "aria-label": labels.send, title: labels.send, className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white transition hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 dark:disabled:bg-gray-700 dark:disabled:text-gray-500", children: _jsx(IconSend, {}) })] }) })] })] }) }));
 }
