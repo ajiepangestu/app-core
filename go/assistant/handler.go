@@ -1,0 +1,482 @@
+package assistant
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/ajiepangestu/app-core/go/authjwt"
+	"github.com/ajiepangestu/app-core/go/excel"
+	"github.com/ajiepangestu/app-core/go/problem"
+	"github.com/ajiepangestu/app-core/go/rbac"
+	"github.com/gofiber/fiber/v3"
+	"gorm.io/gorm"
+)
+
+const (
+	maxPromptLen    = 2000
+	maxExcelColumns = 30
+	maxExcelRows    = 2000
+)
+
+const DefaultPromptGuide = `Panduan jawaban (wajib diikuti):
+- Jawab dalam Bahasa Indonesia yang ringkas, jelas, dan mudah dipahami non-teknis.
+- Jangan tampilkan kode status teknis bahasa Inggris seperti (sold), (ready), atau (delivery_order); cukup tulis Bahasa Indonesia bersih (Terjual, Ready, Delivery Order).
+- Jika pengguna meminta data dalam bentuk daftar/tabel atau export Excel, sajikan ringkasan singkat lalu sertakan tepat SATU blok data terstruktur:
+` + "```excel-data" + `
+{"title":"Judul Sheet","columns":["Kolom 1","Kolom 2"],"rows":[["Nilai 1","Nilai 2"]]}
+` + "```" + `
+  (Maksimal 2000 baris; jangan mencoba menulis file di server.)
+
+Pertanyaan pengguna:
+`
+
+type Options struct {
+	Enabled       bool
+	TenantID      string
+	BridgeURL     string
+	BridgeTok     string
+	Timeout       time.Duration
+	Logger        *slog.Logger
+	HTTPClient    *http.Client
+	Repo          *Repository
+	Checker       rbac.SuperuserChecker
+	DailyQuota    int
+	RatePerMin    int
+	InputDisabled bool
+	PromptGuide   string
+}
+
+type Handler struct {
+	opts Options
+}
+
+func NewHandler(opts Options) *Handler {
+	if opts.Timeout <= 0 {
+		opts.Timeout = 70 * time.Second
+	}
+	if opts.HTTPClient == nil {
+		opts.HTTPClient = &http.Client{Timeout: opts.Timeout}
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.DailyQuota <= 0 {
+		opts.DailyQuota = 20
+	}
+	if opts.RatePerMin <= 0 {
+		opts.RatePerMin = 3
+	}
+	if strings.TrimSpace(opts.PromptGuide) == "" {
+		opts.PromptGuide = DefaultPromptGuide
+	}
+	return &Handler{opts: opts}
+}
+
+func RegisterRoutes(protected fiber.Router, checker rbac.SuperuserChecker, h *Handler) {
+	group := protected.Group("/assistant", h.requireAccess(checker))
+	group.Get("/status", h.Status)
+	group.Get("/sessions", h.ListSessions)
+	group.Post("/sessions", h.CreateSession)
+	group.Get("/sessions/:id", h.GetSession)
+	group.Delete("/sessions/:id", h.DeleteSession)
+	group.Post("/export-excel", h.ExportExcel)
+	group.Post("/", h.Chat)
+
+	// Superuser-only session ownership management.
+	group.Get("/users", rbac.RequireSuperuser(checker), h.ListUsers)
+	group.Patch("/sessions/:id/owner", rbac.RequireSuperuser(checker), h.AssignOwner)
+}
+
+func (h *Handler) requireAccess(checker rbac.SuperuserChecker) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		userID := authjwt.UserID(c)
+		if userID == 0 {
+			return problem.New("auth.forbidden", "Akses Asisten terbatas.")
+		}
+		if checker != nil && checker.IsSuperuser(c.Context(), userID) {
+			return c.Next()
+		}
+		if h.opts.Repo != nil {
+			if role, err := h.opts.Repo.UserRole(c.Context(), userID); err == nil && role == "admin" {
+				return c.Next()
+			}
+		}
+		return problem.New("auth.forbidden", "Akses Asisten hanya untuk superuser dan admin.")
+	}
+}
+
+func (h *Handler) isSuperuser(c fiber.Ctx) bool {
+	if h.opts.Checker == nil {
+		return false
+	}
+	return h.opts.Checker.IsSuperuser(c.Context(), authjwt.UserID(c))
+}
+
+func startOfToday(now time.Time) time.Time {
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+}
+
+func (h *Handler) Status(c fiber.Ctx) error {
+	configured := h.opts.BridgeURL != "" && h.opts.BridgeTok != ""
+	super := h.isSuperuser(c)
+	var usedToday int64
+	if !super && h.opts.Repo != nil {
+		if n, err := h.opts.Repo.CountUserMessagesSince(c.Context(), authjwt.UserID(c), startOfToday(time.Now())); err == nil {
+			usedToday = n
+		}
+	}
+	return c.JSON(fiber.Map{
+		"enabled":        h.opts.Enabled && configured,
+		"unlimited":      super,
+		"daily_quota":    h.opts.DailyQuota,
+		"used_today":     usedToday,
+		"input_disabled": !super && h.opts.InputDisabled,
+	})
+}
+
+func (h *Handler) ListUsers(c fiber.Ctx) error {
+	if h.opts.Repo == nil {
+		return c.JSON(fiber.Map{"users": []AssignableUser{}})
+	}
+	users, err := h.opts.Repo.ListUsers(c.Context())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat daftar user."})
+	}
+	return c.JSON(fiber.Map{"users": users})
+}
+
+type assignOwnerRequest struct {
+	UserID uint `json:"user_id"`
+}
+
+func (h *Handler) AssignOwner(c fiber.Ctx) error {
+	if h.opts.Repo == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+	}
+	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil || id == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID sesi tidak valid."})
+	}
+	var req assignOwnerRequest
+	if err := c.Bind().JSON(&req); err != nil || req.UserID == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "User tujuan tidak valid."})
+	}
+	updated, err := h.opts.Repo.AssignSessionOwner(c.Context(), uint(id), req.UserID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memindahkan pemilik sesi."})
+	}
+	if !updated {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+	}
+	return c.JSON(fiber.Map{"assigned": true, "user_id": req.UserID})
+}
+
+func (h *Handler) ListSessions(c fiber.Ctx) error {
+	super := h.isSuperuser(c)
+	if h.opts.Repo == nil {
+		return c.JSON(fiber.Map{"sessions": []Session{}, "is_superuser": super})
+	}
+	includeAll := super && c.Query("scope", "all") != "mine"
+	sessions, err := h.opts.Repo.ListSessions(c.Context(), authjwt.UserID(c), includeAll, 50)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat riwayat sesi."})
+	}
+	return c.JSON(fiber.Map{
+		"sessions":     sessions,
+		"is_superuser": super,
+	})
+}
+
+func (h *Handler) CreateSession(c fiber.Ctx) error {
+	if !h.isSuperuser(c) && h.opts.InputDisabled {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Untuk mengaktifkan fitur chat, silakan hubungi developer."})
+	}
+	if h.opts.Repo == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "Penyimpanan sesi belum tersedia."})
+	}
+	session, err := h.opts.Repo.CreateSession(c.Context(), authjwt.UserID(c), "Sesi Baru")
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal membuat sesi baru."})
+	}
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"session": session})
+}
+
+func (h *Handler) GetSession(c fiber.Ctx) error {
+	if h.opts.Repo == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+	}
+	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil || id == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID sesi tidak valid."})
+	}
+	userID := authjwt.UserID(c)
+	session, err := h.opts.Repo.GetSession(c.Context(), userID, uint(id), h.isSuperuser(c))
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat sesi."})
+	}
+	messages, err := h.opts.Repo.ListMessages(c.Context(), session.ID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat pesan sesi."})
+	}
+	return c.JSON(fiber.Map{
+		"session":  session,
+		"messages": messages,
+	})
+}
+
+func (h *Handler) DeleteSession(c fiber.Ctx) error {
+	if h.opts.Repo == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+	}
+	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil || id == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID sesi tidak valid."})
+	}
+	deleted, err := h.opts.Repo.DeleteSession(c.Context(), authjwt.UserID(c), uint(id), h.isSuperuser(c))
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal menghapus sesi."})
+	}
+	if !deleted {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+	}
+	return c.JSON(fiber.Map{"deleted": true})
+}
+
+type exportExcelRequest struct {
+	Title   string   `json:"title"`
+	Columns []string `json:"columns"`
+	Rows    [][]any  `json:"rows"`
+}
+
+func sanitizeSheetName(name string) string {
+	clean := strings.TrimSpace(name)
+	for _, bad := range []string{"\\", "/", "?", "*", "[", "]", ":"} {
+		clean = strings.ReplaceAll(clean, bad, " ")
+	}
+	clean = strings.Join(strings.Fields(clean), " ")
+	if clean == "" {
+		return "Data Asisten"
+	}
+	runes := []rune(clean)
+	if len(runes) > 31 {
+		return string(runes[:31])
+	}
+	return clean
+}
+
+func sanitizeFilename(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else if r == ' ' || r == '-' || r == '_' {
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		return "data-asisten"
+	}
+	if len(out) > 48 {
+		return out[:48]
+	}
+	return out
+}
+
+func (h *Handler) ExportExcel(c fiber.Ctx) error {
+	var req exportExcelRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return problem.New("request.invalid", "Format data Excel tidak valid.")
+	}
+	if len(req.Columns) == 0 || len(req.Columns) > maxExcelColumns {
+		return problem.New("validation.invalid", "Jumlah kolom harus antara 1 dan 30.")
+	}
+	if len(req.Rows) > maxExcelRows {
+		return problem.New("validation.invalid", "Jumlah baris melebihi batas maksimal 2000.")
+	}
+
+	cols := make([]excel.Column, len(req.Columns))
+	for i, header := range req.Columns {
+		hText := strings.TrimSpace(header)
+		if hText == "" {
+			hText = "Kolom " + strconv.Itoa(i+1)
+		}
+		cols[i] = excel.Column{
+			Header: hText,
+			Kind:   excel.ColString,
+			Width:  20,
+		}
+	}
+
+	sheetName := sanitizeSheetName(req.Title)
+	raw, err := excel.BuildWorkbook(sheetName, cols, req.Rows)
+	if err != nil {
+		h.opts.Logger.Error("assistant export excel failed", "err", err)
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal membuat file Excel."})
+	}
+
+	filename := sanitizeFilename(req.Title) + ".xlsx"
+	c.Set("Content-Type", excel.XLSXContentType)
+	c.Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	return c.Send(raw)
+}
+
+type chatRequest struct {
+	SessionID uint   `json:"session_id,omitempty"`
+	Prompt    string `json:"prompt"`
+}
+
+type bridgeRequest struct {
+	TenantID       string `json:"tenant_id"`
+	UserID         uint   `json:"user_id"`
+	Prompt         string `json:"prompt"`
+	ConversationID string `json:"conversation_id,omitempty"`
+}
+
+type bridgeResponse struct {
+	Reply          string `json:"reply"`
+	ConversationID string `json:"conversation_id,omitempty"`
+	DurationMs     int64  `json:"duration_ms"`
+}
+
+func sessionTitleFromPrompt(prompt string) string {
+	clean := strings.Join(strings.Fields(prompt), " ")
+	runes := []rune(clean)
+	if len(runes) > 60 {
+		return string(runes[:60]) + "…"
+	}
+	return clean
+}
+
+func (h *Handler) Chat(c fiber.Ctx) error {
+	if !h.opts.Enabled || h.opts.BridgeURL == "" || h.opts.BridgeTok == "" {
+		return problem.New("assistant.disabled", "Fitur chat sedang tidak aktif.")
+	}
+
+	var req chatRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return problem.New("request.invalid", "Format permintaan tidak valid.")
+	}
+	prompt := strings.TrimSpace(req.Prompt)
+	if prompt == "" {
+		return problem.New("validation.required", "Pertanyaan tidak boleh kosong.")
+	}
+	if len([]rune(prompt)) > maxPromptLen {
+		return problem.New("validation.too_long", "Pertanyaan melebihi batas maksimal 2000 karakter.")
+	}
+
+	userID := authjwt.UserID(c)
+	super := h.isSuperuser(c)
+	if !super && h.opts.InputDisabled {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Untuk mengaktifkan fitur chat, silakan hubungi developer."})
+	}
+	if !super && h.opts.Repo != nil {
+		now := time.Now()
+		if perMin, err := h.opts.Repo.CountUserMessagesSince(c.Context(), userID, now.Add(-time.Minute)); err == nil && perMin >= int64(h.opts.RatePerMin) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Terlalu banyak permintaan. Tunggu sebentar sebelum mengirim lagi."})
+		}
+		if daily, err := h.opts.Repo.CountUserMessagesSince(c.Context(), userID, startOfToday(now)); err == nil && daily >= int64(h.opts.DailyQuota) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Kuota harian Asisten (" + strconv.Itoa(h.opts.DailyQuota) + " pertanyaan) sudah habis. Coba lagi besok."})
+		}
+	}
+	var session Session
+	if h.opts.Repo != nil {
+		if req.SessionID > 0 {
+			existing, err := h.opts.Repo.GetSession(c.Context(), userID, req.SessionID, super)
+			if err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+				}
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat sesi."})
+			}
+			session = existing
+			if session.Title == "Sesi Baru" {
+				newTitle := sessionTitleFromPrompt(prompt)
+				if err := h.opts.Repo.UpdateTitleIfDefault(c.Context(), session.ID, newTitle); err == nil {
+					session.Title = newTitle
+				}
+			}
+		} else {
+			created, err := h.opts.Repo.CreateSession(c.Context(), userID, sessionTitleFromPrompt(prompt))
+			if err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal membuat sesi baru."})
+			}
+			session = created
+		}
+		if err := h.opts.Repo.SaveUserMessage(c.Context(), session.ID, prompt); err != nil {
+			h.opts.Logger.Warn("assistant save user message failed", "session_id", session.ID, "err", err)
+		}
+	}
+
+	payload, err := json.Marshal(bridgeRequest{
+		TenantID:       h.opts.TenantID,
+		UserID:         userID,
+		Prompt:         h.opts.PromptGuide + prompt,
+		ConversationID: session.AgyConversationID,
+	})
+	if err != nil {
+		return problem.New("server.error", "Gagal menyiapkan permintaan.")
+	}
+
+	ctx, cancel := context.WithTimeout(c.Context(), h.opts.Timeout)
+	defer cancel()
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, h.opts.BridgeURL+"/v1/chat", bytes.NewReader(payload))
+	if err != nil {
+		return problem.New("server.error", "Gagal menghubungi bridge chat.")
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Authorization", "Bearer "+h.opts.BridgeTok)
+
+	start := time.Now()
+	resp, err := h.opts.HTTPClient.Do(httpReq)
+	durationMs := time.Since(start).Milliseconds()
+	if err != nil {
+		h.opts.Logger.Warn("assistant bridge error", "tenant", h.opts.TenantID, "user_id", userID, "duration_ms", durationMs, "err", err)
+		return c.Status(fiber.StatusGatewayTimeout).JSON(fiber.Map{"error": "Layanan chat sedang lambat atau tidak merespons."})
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Gagal membaca respons dari bridge chat."})
+	}
+
+	h.opts.Logger.Info("assistant chat completed", "tenant", h.opts.TenantID, "user_id", userID, "session_id", session.ID, "status", resp.StatusCode, "duration_ms", durationMs)
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		var out bridgeResponse
+		if err := json.Unmarshal(body, &out); err != nil {
+			return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Respons bridge tidak valid."})
+		}
+		if h.opts.Repo != nil && session.ID > 0 {
+			if saveErr := h.opts.Repo.SaveAssistantMessage(c.Context(), session.ID, out.Reply, out.ConversationID, out.DurationMs); saveErr != nil {
+				h.opts.Logger.Warn("assistant save assistant message failed", "session_id", session.ID, "err", saveErr)
+			}
+		}
+		return c.JSON(fiber.Map{
+			"session_id":  session.ID,
+			"title":       session.Title,
+			"reply":       out.Reply,
+			"duration_ms": out.DurationMs,
+		})
+	case http.StatusTooManyRequests:
+		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Sedang memproses pertanyaan lain. Silakan coba sebentar lagi."})
+	case http.StatusGatewayTimeout:
+		return c.Status(fiber.StatusGatewayTimeout).JSON(fiber.Map{"error": "Permintaan melebihi batas waktu."})
+	default:
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Terjadi kendala pada layanan chat."})
+	}
+}
