@@ -32,8 +32,15 @@ All notable changes to `app-core` are recorded here. The project follows
 - `http/problemDetails.ts` — client-safe Problem Details parsing separated from
   the Next.js response helpers. `http/problem.ts` keeps the server helpers and
   re-exports the parsers for backwards compatibility.
-- Unit tests for the translator, async action, field diff, data table, and
-  initial option helpers.
+- `useAccumulatedRows()` (`web/src/hooks/useAccumulatedRows.ts`) — safe
+  infinite-scroll row accumulator that synchronizes cached SWR page 1 rows on
+  mount, deduplicates appended pages, ignores empty unconfirmed initial rows,
+  and exposes `resetAccumulation()`.
+- Unit tests for the translator, async action, field diff, data table, initial
+  option, file download (`web/tests/file-download.test.mjs`), and accumulated
+  rows (`web/tests/accumulated-rows.test.mjs`) helpers — **38/38 passed**.
+- Additional Go unit tests raising coverage for `password` (**95.5%**),
+  `excel` (**85.8%**), `problem` (**82.1%**), and `serverbase` (**65.6%**).
 
 ### Changed
 
@@ -41,7 +48,8 @@ All notable changes to `app-core` are recorded here. The project follows
 
 ### Notes
 
-- Consumers can pin `@ajiepangestu/web-core` to the merge commit on `development`.
+- Released and tagged as **`v0.15.0`**. Consumers should pin
+  `@ajiepangestu/web-core` to `github:ajiepangestu/app-core#path:web&v0.15.0`.
 - UIs, message catalogs, domain labels, table columns, and modal flows remain
   application-specific.
 
