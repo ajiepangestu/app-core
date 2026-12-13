@@ -27,6 +27,7 @@ type Config struct {
 	Token           string
 	AllowedTenants  map[string]struct{}
 	AgyBin          string
+	Effort          string
 	SettingsDir     string
 	MaxQueue        int
 	Timeout         time.Duration
@@ -67,6 +68,7 @@ func loadConfig() (Config, error) {
 		Token:          token,
 		AllowedTenants: tenants,
 		AgyBin:         envOr("AGY_BRIDGE_BIN", "agy"),
+		Effort:         strings.ToLower(strings.TrimSpace(os.Getenv("AGY_BRIDGE_EFFORT"))),
 		SettingsDir:    strings.TrimSpace(os.Getenv("AGY_BRIDGE_SETTINGS_DIR")),
 		MaxQueue:       maxQueue,
 		Timeout:        timeout,
@@ -248,6 +250,13 @@ func (b *Bridge) execute(parentCtx context.Context, req ChatRequest) jobResult {
 		"--input-format", "stream-json",
 		"--output-format", "stream-json",
 		"--print-timeout", b.cfg.Timeout.String(),
+	}
+
+	if b.cfg.Effort != "" {
+		switch b.cfg.Effort {
+		case "none", "low", "medium", "high", "xhigh", "max":
+			args = append(args, "--effort", b.cfg.Effort)
+		}
 	}
 
 	if req.ConversationID != "" {
