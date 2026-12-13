@@ -114,7 +114,7 @@ func (h *Handler) requireAccess(checker rbac.SuperuserChecker) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		userID := authjwt.UserID(c)
 		if userID == 0 {
-			return problem.New("auth.forbidden", "Akses Asisten terbatas.")
+			return problem.New("auth.forbidden", "Assistant access is restricted.")
 		}
 		if checker != nil && checker.IsSuperuser(c.Context(), userID) {
 			return c.Next()
@@ -129,7 +129,7 @@ func (h *Handler) requireAccess(checker rbac.SuperuserChecker) fiber.Handler {
 				}
 			}
 		}
-		return problem.New("auth.forbidden", "Akses Asisten hanya untuk superuser dan "+strings.Join(h.opts.AllowedRoles, "/")+".")
+		return problem.New("auth.forbidden", "Assistant access is limited to superuser and "+strings.Join(h.opts.AllowedRoles, "/")+".")
 	}
 }
 
@@ -168,7 +168,7 @@ func (h *Handler) ListUsers(c fiber.Ctx) error {
 	}
 	users, err := h.opts.Repo.ListUsers(c.Context())
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat daftar user."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to load user list."})
 	}
 	return c.JSON(fiber.Map{"users": users})
 }
@@ -179,22 +179,22 @@ type assignOwnerRequest struct {
 
 func (h *Handler) AssignOwner(c fiber.Ctx) error {
 	if h.opts.Repo == nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 	}
 	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || id == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID sesi tidak valid."})
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid session ID."})
 	}
 	var req assignOwnerRequest
 	if err := c.Bind().JSON(&req); err != nil || req.UserID == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "User tujuan tidak valid."})
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid target user."})
 	}
 	updated, err := h.opts.Repo.AssignSessionOwner(c.Context(), uint(id), req.UserID)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memindahkan pemilik sesi."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to reassign session owner."})
 	}
 	if !updated {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 	}
 	return c.JSON(fiber.Map{"assigned": true, "user_id": req.UserID})
 }
@@ -207,7 +207,7 @@ func (h *Handler) ListSessions(c fiber.Ctx) error {
 	includeAll := super && c.Query("scope", "all") != "mine"
 	sessions, err := h.opts.Repo.ListSessions(c.Context(), authjwt.UserID(c), includeAll, 50)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat riwayat sesi."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to load session history."})
 	}
 	return c.JSON(fiber.Map{
 		"sessions":     sessions,
@@ -217,37 +217,37 @@ func (h *Handler) ListSessions(c fiber.Ctx) error {
 
 func (h *Handler) CreateSession(c fiber.Ctx) error {
 	if !h.isSuperuser(c) && h.opts.InputDisabled {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Untuk mengaktifkan fitur chat, silakan hubungi developer."})
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Chat input is disabled. Please contact the developer."})
 	}
 	if h.opts.Repo == nil {
-		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "Penyimpanan sesi belum tersedia."})
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "Session storage is unavailable."})
 	}
-	session, err := h.opts.Repo.CreateSession(c.Context(), authjwt.UserID(c), "Sesi Baru")
+	session, err := h.opts.Repo.CreateSession(c.Context(), authjwt.UserID(c), "New Session")
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal membuat sesi baru."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to create session."})
 	}
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"session": session})
 }
 
 func (h *Handler) GetSession(c fiber.Ctx) error {
 	if h.opts.Repo == nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 	}
 	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || id == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID sesi tidak valid."})
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid session ID."})
 	}
 	userID := authjwt.UserID(c)
 	session, err := h.opts.Repo.GetSession(c.Context(), userID, uint(id), h.isSuperuser(c))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 		}
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat sesi."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to load session."})
 	}
 	messages, err := h.opts.Repo.ListMessages(c.Context(), session.ID)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat pesan sesi."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to load session messages."})
 	}
 	return c.JSON(fiber.Map{
 		"session":  session,
@@ -257,21 +257,21 @@ func (h *Handler) GetSession(c fiber.Ctx) error {
 
 func (h *Handler) DeleteSession(c fiber.Ctx) error {
 	if !h.isSuperuser(c) && h.opts.InputDisabled {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Untuk mengaktifkan fitur chat, silakan hubungi developer."})
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Chat input is disabled. Please contact the developer."})
 	}
 	if h.opts.Repo == nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 	}
 	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil || id == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID sesi tidak valid."})
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid session ID."})
 	}
 	deleted, err := h.opts.Repo.DeleteSession(c.Context(), authjwt.UserID(c), uint(id), h.isSuperuser(c))
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal menghapus sesi."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to delete session."})
 	}
 	if !deleted {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 	}
 	return c.JSON(fiber.Map{"deleted": true})
 }
@@ -289,7 +289,7 @@ func sanitizeSheetName(name string) string {
 	}
 	clean = strings.Join(strings.Fields(clean), " ")
 	if clean == "" {
-		return "Data Asisten"
+		return "Assistant Data"
 	}
 	runes := []rune(clean)
 	if len(runes) > 31 {
@@ -309,7 +309,7 @@ func sanitizeFilename(name string) string {
 	}
 	out := strings.Trim(b.String(), "-")
 	if out == "" {
-		return "data-asisten"
+		return "assistant-data"
 	}
 	if len(out) > 48 {
 		return out[:48]
@@ -320,20 +320,20 @@ func sanitizeFilename(name string) string {
 func (h *Handler) ExportExcel(c fiber.Ctx) error {
 	var req exportExcelRequest
 	if err := c.Bind().JSON(&req); err != nil {
-		return problem.New("request.invalid", "Format data Excel tidak valid.")
+		return problem.New("request.invalid", "Invalid Excel data format.")
 	}
 	if len(req.Columns) == 0 || len(req.Columns) > maxExcelColumns {
-		return problem.New("validation.invalid", "Jumlah kolom harus antara 1 dan 30.")
+		return problem.New("validation.invalid", "Column count must be between 1 and 30.")
 	}
 	if len(req.Rows) > maxExcelRows {
-		return problem.New("validation.invalid", "Jumlah baris melebihi batas maksimal 2000.")
+		return problem.New("validation.invalid", "Row count exceeds the maximum limit of 2000.")
 	}
 
 	cols := make([]excel.Column, len(req.Columns))
 	for i, header := range req.Columns {
 		hText := strings.TrimSpace(header)
 		if hText == "" {
-			hText = "Kolom " + strconv.Itoa(i+1)
+			hText = "Column " + strconv.Itoa(i+1)
 		}
 		cols[i] = excel.Column{
 			Header: hText,
@@ -346,7 +346,7 @@ func (h *Handler) ExportExcel(c fiber.Ctx) error {
 	raw, err := excel.BuildWorkbook(sheetName, cols, req.Rows)
 	if err != nil {
 		h.opts.Logger.Error("assistant export excel failed", "err", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal membuat file Excel."})
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to generate Excel file."})
 	}
 
 	filename := sanitizeFilename(req.Title) + ".xlsx"
@@ -384,33 +384,33 @@ func sessionTitleFromPrompt(prompt string) string {
 
 func (h *Handler) Chat(c fiber.Ctx) error {
 	if !h.opts.Enabled || h.opts.BridgeURL == "" || h.opts.BridgeTok == "" {
-		return problem.New("assistant.disabled", "Fitur chat sedang tidak aktif.")
+		return problem.New("assistant.disabled", "Assistant chat is disabled.")
 	}
 
 	var req chatRequest
 	if err := c.Bind().JSON(&req); err != nil {
-		return problem.New("request.invalid", "Format permintaan tidak valid.")
+		return problem.New("request.invalid", "Invalid request format.")
 	}
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" {
-		return problem.New("validation.required", "Pertanyaan tidak boleh kosong.")
+		return problem.New("validation.required", "Prompt cannot be empty.")
 	}
 	if len([]rune(prompt)) > maxPromptLen {
-		return problem.New("validation.too_long", "Pertanyaan melebihi batas maksimal 2000 karakter.")
+		return problem.New("validation.too_long", "Prompt exceeds the maximum length of 2000 characters.")
 	}
 
 	userID := authjwt.UserID(c)
 	super := h.isSuperuser(c)
 	if !super && h.opts.InputDisabled {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Untuk mengaktifkan fitur chat, silakan hubungi developer."})
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Chat input is disabled. Please contact the developer."})
 	}
 	if !super && h.opts.Repo != nil {
 		now := time.Now()
 		if perMin, err := h.opts.Repo.CountUserMessagesSince(c.Context(), userID, now.Add(-time.Minute)); err == nil && perMin >= int64(h.opts.RatePerMin) {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Terlalu banyak permintaan. Tunggu sebentar sebelum mengirim lagi."})
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Too many requests. Please wait a moment before sending again."})
 		}
 		if daily, err := h.opts.Repo.CountUserMessagesSince(c.Context(), userID, startOfToday(now)); err == nil && daily >= int64(h.opts.DailyQuota) {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Kuota harian Asisten (" + strconv.Itoa(h.opts.DailyQuota) + " pertanyaan) sudah habis. Coba lagi besok."})
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Daily assistant quota exceeded. Please try again tomorrow."})
 		}
 	}
 	var session Session
@@ -419,12 +419,12 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 			existing, err := h.opts.Repo.GetSession(c.Context(), userID, req.SessionID, super)
 			if err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
+					return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Session not found."})
 				}
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal memuat sesi."})
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to load session."})
 			}
 			session = existing
-			if session.Title == "Sesi Baru" {
+			if session.Title == "New Session" || session.Title == "Sesi Baru" {
 				newTitle := sessionTitleFromPrompt(prompt)
 				if err := h.opts.Repo.UpdateTitleIfDefault(c.Context(), session.ID, newTitle); err == nil {
 					session.Title = newTitle
@@ -433,7 +433,7 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 		} else {
 			created, err := h.opts.Repo.CreateSession(c.Context(), userID, sessionTitleFromPrompt(prompt))
 			if err != nil {
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal membuat sesi baru."})
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to create session."})
 			}
 			session = created
 		}
@@ -449,7 +449,7 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 		ConversationID: session.AgyConversationID,
 	})
 	if err != nil {
-		return problem.New("server.error", "Gagal menyiapkan permintaan.")
+		return problem.New("server.error", "Failed to prepare request.")
 	}
 
 	ctx, cancel := context.WithTimeout(c.Context(), h.opts.Timeout)
@@ -457,7 +457,7 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, h.opts.BridgeURL+"/v1/chat", bytes.NewReader(payload))
 	if err != nil {
-		return problem.New("server.error", "Gagal menghubungi bridge chat.")
+		return problem.New("server.error", "Failed to contact chat bridge.")
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Authorization", "Bearer "+h.opts.BridgeTok)
@@ -467,13 +467,13 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 	durationMs := time.Since(start).Milliseconds()
 	if err != nil {
 		h.opts.Logger.Warn("assistant bridge error", "tenant", h.opts.TenantID, "user_id", userID, "duration_ms", durationMs, "err", err)
-		return c.Status(fiber.StatusGatewayTimeout).JSON(fiber.Map{"error": "Layanan chat sedang lambat atau tidak merespons."})
+		return c.Status(fiber.StatusGatewayTimeout).JSON(fiber.Map{"error": "Assistant service is slow or unresponsive."})
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
-		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Gagal membaca respons dari bridge chat."})
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Failed to read bridge response."})
 	}
 
 	h.opts.Logger.Info("assistant chat completed", "tenant", h.opts.TenantID, "user_id", userID, "session_id", session.ID, "status", resp.StatusCode, "duration_ms", durationMs)
@@ -482,7 +482,7 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 	case http.StatusOK:
 		var out bridgeResponse
 		if err := json.Unmarshal(body, &out); err != nil {
-			return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Respons bridge tidak valid."})
+			return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Invalid bridge response."})
 		}
 		if h.opts.Repo != nil && session.ID > 0 {
 			if saveErr := h.opts.Repo.SaveAssistantMessage(c.Context(), session.ID, out.Reply, out.ConversationID, out.DurationMs); saveErr != nil {
@@ -496,10 +496,10 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 			"duration_ms": out.DurationMs,
 		})
 	case http.StatusTooManyRequests:
-		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Sedang memproses pertanyaan lain. Silakan coba sebentar lagi."})
+		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "Another question is currently processing. Please try again shortly."})
 	case http.StatusGatewayTimeout:
-		return c.Status(fiber.StatusGatewayTimeout).JSON(fiber.Map{"error": "Permintaan melebihi batas waktu."})
+		return c.Status(fiber.StatusGatewayTimeout).JSON(fiber.Map{"error": "Request timed out."})
 	default:
-		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Terjadi kendala pada layanan chat."})
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "Assistant service encountered an error."})
 	}
 }
