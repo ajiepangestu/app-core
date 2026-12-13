@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -66,5 +67,68 @@ func TestDefaultHelpers(t *testing.T) {
 	}
 	if got := IntOrDefault(4, 10); got != 4 {
 		t.Fatalf("IntOrDefault(4) = %d, want 4", got)
+	}
+}
+
+func TestTrustedProxySettings(t *testing.T) {
+	enabled, header, cfg := TrustedProxySettings(nil)
+	if enabled || header != "" || len(cfg.Proxies) != 0 {
+		t.Fatalf("expected disabled proxy settings for empty list")
+	}
+	enabled, header, cfg = TrustedProxySettings([]string{"10.0.0.0/8"})
+	if !enabled || header != fiber.HeaderXForwardedFor || len(cfg.Proxies) != 1 {
+		t.Fatalf("unexpected proxy settings: enabled=%v header=%q proxies=%v", enabled, header, cfg.Proxies)
+	}
+}
+
+func TestRegisterSwaggerDisabledInProductionAndRedirectsInDev(t *testing.T) {
+	prodApp := NewApp(Options{AppName: "prod", AppEnv: "production", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	RegisterSwagger(prodApp, "production", "Prod API")
+	RegisterNotFound(prodApp)
+	resp, err := prodApp.Test(httptest.NewRequest(http.MethodGet, "/api/schema/swagger-ui", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("prod swagger status = %d, want 404", resp.StatusCode)
+	}
+
+	devApp := NewApp(Options{AppName: "dev", AppEnv: "development", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	RegisterSwagger(devApp, "development", "")
+	for _, path := range []string{"/swagger", "/docs"} {
+		r, err := devApp.Test(httptest.NewRequest(http.MethodGet, path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusFound || r.Header.Get("Location") != "/api/schema/swagger-ui" {
+			t.Fatalf("%s status=%d location=%q", path, r.StatusCode, r.Header.Get("Location"))
+		}
+	}
+}
+
+func TestRegisterDiagnosticsWithMiddleware(t *testing.T) {
+	db, err := gorm.Open(
+		postgres.New(postgres.Config{DSN: "host=localhost user=test dbname=test", PreferSimpleProtocol: true}),
+		&gorm.Config{DryRun: true, DisableAutomaticPing: true},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(Options{AppName: "mw", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	called := false
+	mw := func(c fiber.Ctx) error {
+		called = true
+		return c.Next()
+	}
+	RegisterDiagnostics(app, db, "mw", "test", mw)
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/system/diagnostics", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !called || resp.StatusCode != http.StatusOK {
+		t.Fatalf("called=%v status=%d", called, resp.StatusCode)
 	}
 }
