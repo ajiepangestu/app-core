@@ -313,7 +313,7 @@ func (b *Bridge) authorized(r *http.Request) bool {
 // accepted by `agy --input-format stream-json`.
 func encodeStreamJSONPrompt(prompt string) ([]byte, error) {
 	msg := map[string]any{
-		"type": "user",
+		"event": "user",
 		"message": map[string]any{
 			"role": "user",
 			"content": []map[string]string{
