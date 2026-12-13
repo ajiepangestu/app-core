@@ -11,6 +11,7 @@ export interface AssistantFetcherParams {
 export interface AssistantLabels {
   defaultTitle: string
   defaultExcelTitle: string
+  defaultChartTitle: string
   newSession: string
   scopeAll: string
   scopeMine: string
@@ -54,6 +55,7 @@ export interface AssistantLabels {
 const DEFAULT_ASSISTANT_LABELS: AssistantLabels = {
   defaultTitle: 'Asisten',
   defaultExcelTitle: 'Data Asisten',
+  defaultChartTitle: 'Grafik',
   newSession: 'Sesi Baru',
   scopeAll: 'Semua',
   scopeMine: 'Milik Saya',
@@ -139,6 +141,21 @@ function translateAssistantError(raw: string | undefined, fallback: string): str
   return trimmed
 }
 
+export type AssistantChartType = 'bar' | 'line' | 'pie' | 'donut'
+
+export interface AssistantChartSeries {
+  name: string
+  values: number[]
+}
+
+export interface AssistantChartData {
+  type: AssistantChartType
+  title: string
+  unit?: string
+  labels: string[]
+  series: AssistantChartSeries[]
+}
+
 export interface AssistantViewProps {
   fetchWithAuth: (params: AssistantFetcherParams) => Promise<Response>
   isSuperuser: boolean
@@ -149,6 +166,7 @@ export interface AssistantViewProps {
   fallbackBackPath?: string
   defaultTitle?: string
   labels?: Partial<AssistantLabels>
+  renderChart?: (data: AssistantChartData) => ReactNode
 }
 
 interface ChatMessage {
@@ -211,6 +229,121 @@ interface ExcelPayload {
 }
 
 const EXCEL_BLOCK_RE = /```excel-data\s*([\s\S]*?)```/i
+const CHART_BLOCK_RE = /```chart-data\s*([\s\S]*?)```/i
+const MERMAID_BLOCK_RE = /```mermaid\s*([\s\S]*?)```/i
+
+function parseMermaidXYChart(block: string, defaultTitle: string): AssistantChartData | null {
+  if (!/^\s*xychart-beta\b/m.test(block)) return null
+  const titleMatch = block.match(/^\s*title\s+"([^"]+)"/m)
+  const xAxisMatch = block.match(/^\s*x-axis\s+\[([^\]]+)\]/m)
+  if (!xAxisMatch) return null
+  const labels = xAxisMatch[1]
+    .split(',')
+    .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+    .filter(Boolean)
+  if (labels.length === 0) return null
+
+  const yAxisMatch = block.match(/^\s*y-axis\s+"([^"]+)"/m)
+  const barMatches = [...block.matchAll(/^\s*(bar|line)\s+\[([^\]]+)\]/gm)]
+  if (barMatches.length === 0) return null
+
+  const series: AssistantChartSeries[] = barMatches
+    .map((m, idx) => {
+      const vals = m[2]
+        .split(',')
+        .map((v) => Number(v.trim()))
+        .filter((n) => Number.isFinite(n))
+      return { name: idx === 0 ? yAxisMatch?.[1] || defaultTitle : `Series ${idx + 1}`, values: vals }
+    })
+    .filter((s) => s.values.length > 0)
+  if (series.length === 0) return null
+
+  const chartType: AssistantChartType = barMatches[0][1] === 'line' ? 'line' : 'bar'
+  return {
+    type: chartType,
+    title: titleMatch?.[1]?.trim() || defaultTitle,
+    unit: yAxisMatch?.[1]?.trim() || undefined,
+    labels,
+    series,
+  }
+}
+
+function extractChartPayload(raw: string, defaultTitle: string): { cleanText: string; chart: AssistantChartData | null } {
+  const jsonMatch = raw.match(CHART_BLOCK_RE)
+  if (jsonMatch) {
+    const cleanText = raw.replace(jsonMatch[0], '').trim()
+    try {
+      const parsed = JSON.parse(jsonMatch[1].trim()) as Partial<AssistantChartData>
+      const validTypes: AssistantChartType[] = ['bar', 'line', 'pie', 'donut']
+      const chartType: AssistantChartType = validTypes.includes(parsed.type as AssistantChartType)
+        ? (parsed.type as AssistantChartType)
+        : 'bar'
+      if (Array.isArray(parsed.labels) && parsed.labels.length > 0 && Array.isArray(parsed.series) && parsed.series.length > 0) {
+        const series = parsed.series
+          .filter((s): s is AssistantChartSeries => Boolean(s && Array.isArray(s.values)))
+          .slice(0, 5)
+          .map((s, idx) => ({
+            name: typeof s.name === 'string' && s.name.trim() ? s.name.trim() : `Series ${idx + 1}`,
+            values: s.values.map((v) => Number(v)).map((n) => (Number.isFinite(n) ? n : 0)),
+          }))
+        if (series.length > 0) {
+          return {
+            cleanText,
+            chart: {
+              type: chartType,
+              title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : defaultTitle,
+              unit: typeof parsed.unit === 'string' && parsed.unit.trim() ? parsed.unit.trim() : undefined,
+              labels: parsed.labels.slice(0, 50).map((l) => String(l)),
+              series,
+            },
+          }
+        }
+      }
+    } catch {
+      // Keep prose intact on malformed JSON blocks.
+    }
+    return { cleanText, chart: null }
+  }
+
+  const mermaidMatch = raw.match(MERMAID_BLOCK_RE)
+  if (mermaidMatch) {
+    const chart = parseMermaidXYChart(mermaidMatch[1], defaultTitle)
+    if (chart) {
+      return { cleanText: raw.replace(mermaidMatch[0], '').trim(), chart }
+    }
+  }
+
+  return { cleanText: raw, chart: null }
+}
+
+function FallbackAssistantChart({ data }: { data: AssistantChartData }) {
+  const firstSeries = data.series[0]?.values ?? []
+  const maxVal = Math.max(1, ...firstSeries)
+  const barWidth = Math.max(18, Math.floor(420 / Math.max(1, data.labels.length)))
+  const chartW = Math.max(280, data.labels.length * barWidth + 40)
+  return (
+    <div className="mt-2 overflow-x-auto rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
+      <div className="mb-2 text-xs font-semibold text-gray-800 dark:text-gray-100">{data.title}</div>
+      <svg viewBox={`0 0 ${chartW} 160`} className="h-40 w-full min-w-[260px]">
+        {data.labels.map((label, idx) => {
+          const val = firstSeries[idx] ?? 0
+          const h = Math.max(2, Math.round((val / maxVal) * 100))
+          const x = 20 + idx * barWidth
+          return (
+            <g key={`${label}-${idx}`}>
+              <rect x={x + 4} y={115 - h} width={Math.max(8, barWidth - 8)} height={h} rx="3" fill="#4f46e5">
+                <title>{`${label}: ${val}${data.unit ? ` ${data.unit}` : ''}`}</title>
+              </rect>
+              <text x={x + barWidth / 2} y={132} textAnchor="middle" fontSize="8" fill="currentColor" className="text-gray-500">
+                {label.length > 8 ? `${label.slice(0, 8)}…` : label}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
 
 function extractExcelPayload(raw: string, defaultTitle: string): { cleanText: string; excel: ExcelPayload | null } {
   const match = raw.match(EXCEL_BLOCK_RE)
@@ -518,6 +651,7 @@ export function AssistantView({
   fallbackBackPath = '/dashboard',
   defaultTitle,
   labels: labelOverrides,
+  renderChart,
 }: AssistantViewProps) {
   const labels: AssistantLabels = {
     ...DEFAULT_ASSISTANT_LABELS,
@@ -1074,10 +1208,15 @@ export function AssistantView({
               <div className="m-auto text-center text-sm text-gray-500 dark:text-gray-400">{labels.emptyMessages}</div>
             ) : (
               messages.map((msg, idx) => {
-                const parsed =
+                const excelParsed =
                   msg.role === 'assistant'
                     ? extractExcelPayload(msg.text, labels.defaultExcelTitle)
                     : { cleanText: msg.text, excel: null }
+                const chartParsed =
+                  msg.role === 'assistant'
+                    ? extractChartPayload(excelParsed.cleanText, labels.defaultChartTitle)
+                    : { cleanText: excelParsed.cleanText, chart: null }
+                const parsed = { cleanText: chartParsed.cleanText, excel: excelParsed.excel, chart: chartParsed.chart }
                 const lastUserText =
                   msg.role === 'error'
                     ? [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text
@@ -1121,6 +1260,11 @@ export function AssistantView({
                         </button>
                       )}
                     </div>
+                    {parsed.chart && (
+                      <div className="mt-2 w-full max-w-[92%] sm:max-w-[82%]">
+                        {renderChart ? renderChart(parsed.chart) : <FallbackAssistantChart data={parsed.chart} />}
+                      </div>
+                    )}
                     {parsed.excel && (
                       <button
                         type="button"

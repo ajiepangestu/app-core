@@ -7,6 +7,7 @@ export interface AssistantFetcherParams {
 export interface AssistantLabels {
     defaultTitle: string;
     defaultExcelTitle: string;
+    defaultChartTitle: string;
     newSession: string;
     scopeAll: string;
     scopeMine: string;
@@ -46,6 +47,18 @@ export interface AssistantLabels {
     queueBusyBanner: string;
     queueBusyWaiting: string;
 }
+export type AssistantChartType = 'bar' | 'line' | 'pie' | 'donut';
+export interface AssistantChartSeries {
+    name: string;
+    values: number[];
+}
+export interface AssistantChartData {
+    type: AssistantChartType;
+    title: string;
+    unit?: string;
+    labels: string[];
+    series: AssistantChartSeries[];
+}
 export interface AssistantViewProps {
     fetchWithAuth: (params: AssistantFetcherParams) => Promise<Response>;
     isSuperuser: boolean;
@@ -56,5 +69,6 @@ export interface AssistantViewProps {
     fallbackBackPath?: string;
     defaultTitle?: string;
     labels?: Partial<AssistantLabels>;
+    renderChart?: (data: AssistantChartData) => ReactNode;
 }
-export declare function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoading, accessDenied, onBack, fallbackBackPath, defaultTitle, labels: labelOverrides, }: AssistantViewProps): import("react").JSX.Element;
+export declare function AssistantView({ fetchWithAuth, isSuperuser, hasAccess, accessLoading, accessDenied, onBack, fallbackBackPath, defaultTitle, labels: labelOverrides, renderChart, }: AssistantViewProps): import("react").JSX.Element;
