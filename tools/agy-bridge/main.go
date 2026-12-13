@@ -369,6 +369,7 @@ func extractResult(raw []byte) (string, string) {
 	}
 	var lastResult string
 	var convID string
+	sawResultEvent := false
 	for _, line := range bytes.Split(trimmed, []byte("\n")) {
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
@@ -388,6 +389,7 @@ func extractResult(raw []byte) (string, string) {
 				convID = strings.TrimSpace(ev.ConversationID)
 			}
 			if ev.Event == "result" {
+				sawResultEvent = true
 				if ev.Result.ConversationID != "" {
 					convID = strings.TrimSpace(ev.Result.ConversationID)
 				}
@@ -397,7 +399,7 @@ func extractResult(raw []byte) (string, string) {
 			}
 		}
 	}
-	if lastResult != "" {
+	if lastResult != "" || sawResultEvent {
 		return lastResult, convID
 	}
 	var payload map[string]any
