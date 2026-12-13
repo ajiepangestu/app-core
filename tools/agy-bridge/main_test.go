@@ -98,8 +98,9 @@ for arg in "$@"; do
   fi
 done
 line=$(cat)
+text=$(printf '%s' "$line" | sed 's/.*"text":"\([^"]*\)".*/\1/')
 printf '{"event":"progress","text":"thinking"}\n'
-printf '{"event":"result","result":{"status":"SUCCESS","response":%s}}\n' "$(printf '%s' "$line" | sed 's/.*"text"://; s/}\]}]}$//')"
+printf '{"event":"result","result":{"status":"SUCCESS","response":"%s"}}\n' "$text"
 `)
 	b, stop := testBridge(t, mock, 2, 5*time.Second)
 	defer stop()
