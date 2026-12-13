@@ -256,6 +256,9 @@ func (h *Handler) GetSession(c fiber.Ctx) error {
 }
 
 func (h *Handler) DeleteSession(c fiber.Ctx) error {
+	if !h.isSuperuser(c) && h.opts.InputDisabled {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Untuk mengaktifkan fitur chat, silakan hubungi developer."})
+	}
 	if h.opts.Repo == nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Sesi tidak ditemukan."})
 	}
