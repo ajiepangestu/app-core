@@ -38,6 +38,11 @@ export interface AssistantLabels {
     loadSessionError: string;
     requestFailedError: string;
     networkError: string;
+    loadingStep1: string;
+    loadingStep2: string;
+    loadingStep3: string;
+    loadingStep4: string;
+    elapsedSuffix: string;
 }
 export interface AssistantViewProps {
     fetchWithAuth: (params: AssistantFetcherParams) => Promise<Response>;
