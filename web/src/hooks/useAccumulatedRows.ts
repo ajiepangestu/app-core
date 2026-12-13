@@ -35,7 +35,7 @@ export function useAccumulatedRows<Row>({
   useRenderTimeSync({
     dependencies: [rows],
     onSync: () => {
-      if (!rows) return
+      if (!rows || (rows.length === 0 && serverPage === undefined)) return
       const batchPage = serverPage ?? currentPage
       if (batchPage === 1 || batchPage === lastLoadedPage || lastLoadedPage === 0) {
         setLastLoadedPage(batchPage)
