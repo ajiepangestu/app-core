@@ -38,6 +38,19 @@ const DefaultPromptGuide = `Panduan jawaban (wajib diikuti):
 Pertanyaan pengguna:
 `
 
+const defaultChartDataInstruction = `If the user asks for a chart, graph, or visualization (for any metric/data), include a short summary and exactly ONE fenced block:
+` + "```chart-data" + `
+{"type":"bar","title":"Chart Title","unit":"optional unit","labels":["A","B"],"series":[{"name":"Series","values":[10,20]}]}
+` + "```" + `
+Allowed "type": "bar", "line", "pie", "donut" (use single series for pie/donut). Max 50 labels, max 5 series. Do not output mermaid xychart-beta.`
+
+func ensureChartInstruction(guide string) string {
+	if strings.Contains(guide, "```chart-data") {
+		return guide
+	}
+	return strings.TrimSpace(guide) + "\n\n" + defaultChartDataInstruction + "\n\n"
+}
+
 type Options struct {
 	Enabled       bool
 	TenantID      string
@@ -483,7 +496,7 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 	payload, err := json.Marshal(bridgeRequest{
 		TenantID:       h.opts.TenantID,
 		UserID:         userID,
-		Prompt:         h.opts.PromptGuide + prompt,
+		Prompt:         ensureChartInstruction(h.opts.PromptGuide) + prompt,
 		ConversationID: session.AgyConversationID,
 	})
 	if err != nil {
