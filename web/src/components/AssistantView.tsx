@@ -8,6 +8,122 @@ export interface AssistantFetcherParams {
   body?: BodyInit | Record<string, unknown> | null
 }
 
+export interface AssistantLabels {
+  defaultTitle: string
+  defaultExcelTitle: string
+  newSession: string
+  scopeAll: string
+  scopeMine: string
+  emptyHistory: string
+  confirmDelete: string
+  deleteTitle: string
+  cancelDelete: string
+  deleteSession: string
+  sessionHistory: string
+  closeHistory: string
+  back: string
+  assignToUser: string
+  assignPlaceholder: string
+  statusChecking: string
+  statusActive: string
+  statusInactive: string
+  bannerDisabled: string
+  bannerInputDisabled: string
+  loadingSession: string
+  emptyMessages: string
+  resend: string
+  retry: string
+  preparingExcel: string
+  downloadExcelPrefix: string
+  downloadExcelSuffix: string
+  promptPlaceholder: string
+  send: string
+  emptyReply: string
+  loadSessionError: string
+  requestFailedError: string
+  networkError: string
+}
+
+const DEFAULT_ASSISTANT_LABELS: AssistantLabels = {
+  defaultTitle: 'Asisten',
+  defaultExcelTitle: 'Data Asisten',
+  newSession: 'Sesi Baru',
+  scopeAll: 'Semua',
+  scopeMine: 'Milik Saya',
+  emptyHistory: 'Belum ada riwayat.',
+  confirmDelete: 'Konfirmasi hapus',
+  deleteTitle: 'Hapus',
+  cancelDelete: 'Batal hapus',
+  deleteSession: 'Hapus sesi',
+  sessionHistory: 'Riwayat Sesi',
+  closeHistory: 'Tutup riwayat',
+  back: 'Kembali',
+  assignToUser: 'Assign sesi ke user',
+  assignPlaceholder: 'Assign ke User...',
+  statusChecking: 'Memeriksa...',
+  statusActive: 'Aktif',
+  statusInactive: 'Nonaktif',
+  bannerDisabled: 'Fitur chat sedang tidak aktif.',
+  bannerInputDisabled: 'Untuk mengaktifkan fitur chat, silakan hubungi developer.',
+  loadingSession: 'Memuat sesi...',
+  emptyMessages: 'Belum ada pesan.',
+  resend: 'Kirim ulang',
+  retry: 'Coba lagi',
+  preparingExcel: 'Menyiapkan...',
+  downloadExcelPrefix: 'Download Excel',
+  downloadExcelSuffix: 'baris',
+  promptPlaceholder: 'Tulis pertanyaan...',
+  send: 'Kirim',
+  emptyReply: '(Respons kosong)',
+  loadSessionError: 'Gagal memuat riwayat sesi.',
+  requestFailedError: 'Permintaan gagal diproses.',
+  networkError: 'Gagal menghubungi server.',
+}
+
+const ASSISTANT_ERROR_MAP: Record<string, string> = {
+  'Assistant access is restricted.': 'Akses Asisten terbatas.',
+  'Failed to load user list.': 'Gagal memuat daftar user.',
+  'Session not found.': 'Sesi tidak ditemukan.',
+  'Invalid session ID.': 'ID sesi tidak valid.',
+  'Invalid target user.': 'User tujuan tidak valid.',
+  'Failed to reassign session owner.': 'Gagal memindahkan pemilik sesi.',
+  'Failed to load session history.': 'Gagal memuat riwayat sesi.',
+  'Chat input is disabled. Please contact the developer.': 'Untuk mengaktifkan fitur chat, silakan hubungi developer.',
+  'Session storage is unavailable.': 'Penyimpanan sesi belum tersedia.',
+  'Failed to create session.': 'Gagal membuat sesi baru.',
+  'Failed to load session.': 'Gagal memuat sesi.',
+  'Failed to load session messages.': 'Gagal memuat pesan sesi.',
+  'Failed to delete session.': 'Gagal menghapus sesi.',
+  'Invalid Excel data format.': 'Format data Excel tidak valid.',
+  'Column count must be between 1 and 30.': 'Jumlah kolom harus antara 1 dan 30.',
+  'Row count exceeds the maximum limit of 2000.': 'Jumlah baris melebihi batas maksimal 2000.',
+  'Failed to generate Excel file.': 'Gagal membuat file Excel.',
+  'Assistant chat is disabled.': 'Fitur chat sedang tidak aktif.',
+  'Invalid request format.': 'Format permintaan tidak valid.',
+  'Prompt cannot be empty.': 'Pertanyaan tidak boleh kosong.',
+  'Prompt exceeds the maximum length of 2000 characters.': 'Pertanyaan melebihi batas maksimal 2000 karakter.',
+  'Too many requests. Please wait a moment before sending again.': 'Terlalu banyak permintaan. Tunggu sebentar sebelum mengirim lagi.',
+  'Daily assistant quota exceeded. Please try again tomorrow.': 'Kuota harian Asisten sudah habis. Coba lagi besok.',
+  'Failed to prepare request.': 'Gagal menyiapkan permintaan.',
+  'Failed to contact chat bridge.': 'Gagal menghubungi layanan chat.',
+  'Assistant service is slow or unresponsive.': 'Layanan chat sedang lambat atau tidak merespons.',
+  'Failed to read bridge response.': 'Gagal membaca respons dari layanan chat.',
+  'Invalid bridge response.': 'Respons layanan chat tidak valid.',
+  'Another question is currently processing. Please try again shortly.': 'Sedang memproses pertanyaan lain. Silakan coba sebentar lagi.',
+  'Request timed out.': 'Permintaan melebihi batas waktu.',
+  'Assistant service encountered an error.': 'Terjadi kendala pada layanan chat.',
+}
+
+function translateAssistantError(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback
+  const trimmed = raw.trim()
+  if (ASSISTANT_ERROR_MAP[trimmed]) return ASSISTANT_ERROR_MAP[trimmed]
+  if (trimmed.startsWith('Assistant access is limited to')) {
+    return 'Akses Asisten terbatas untuk peran yang diizinkan.'
+  }
+  return trimmed
+}
+
 export interface AssistantViewProps {
   fetchWithAuth: (params: AssistantFetcherParams) => Promise<Response>
   isSuperuser: boolean
@@ -17,6 +133,7 @@ export interface AssistantViewProps {
   onBack?: () => void
   fallbackBackPath?: string
   defaultTitle?: string
+  labels?: Partial<AssistantLabels>
 }
 
 interface ChatMessage {
@@ -77,7 +194,7 @@ interface ExcelPayload {
 
 const EXCEL_BLOCK_RE = /```excel-data\s*([\s\S]*?)```/i
 
-function extractExcelPayload(raw: string): { cleanText: string; excel: ExcelPayload | null } {
+function extractExcelPayload(raw: string, defaultTitle: string): { cleanText: string; excel: ExcelPayload | null } {
   const match = raw.match(EXCEL_BLOCK_RE)
   if (!match) return { cleanText: raw, excel: null }
   const cleanText = raw.replace(match[0], '').trim()
@@ -87,7 +204,7 @@ function extractExcelPayload(raw: string): { cleanText: string; excel: ExcelPayl
       return {
         cleanText,
         excel: {
-          title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : 'Data Asisten',
+          title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : defaultTitle,
           columns: parsed.columns.map((c) => String(c)),
           rows: parsed.rows,
         },
@@ -366,8 +483,14 @@ export function AssistantView({
   accessDenied = null,
   onBack,
   fallbackBackPath = '/dashboard',
-  defaultTitle = 'Asisten',
+  defaultTitle,
+  labels: labelOverrides,
 }: AssistantViewProps) {
+  const labels: AssistantLabels = {
+    ...DEFAULT_ASSISTANT_LABELS,
+    ...(defaultTitle ? { defaultTitle } : {}),
+    ...labelOverrides,
+  }
   const [statusData, setStatusData] = useState<StatusResponse | null>(null)
   const [statusLoading, setStatusLoading] = useState(true)
   const [sessionScope, setSessionScope] = useState<'all' | 'mine'>('all')
@@ -451,7 +574,7 @@ export function AssistantView({
       try {
         const response = await fetchWithAuth({ url: `/api/assistant/sessions/${session.id}` })
         if (!response.ok) {
-          setMessages([{ id: `${Date.now()}-e`, role: 'error', text: 'Gagal memuat riwayat sesi.' }])
+          setMessages([{ id: `${Date.now()}-e`, role: 'error', text: labels.loadSessionError }])
           return
         }
         const data = (await response.json()) as SessionDetailResponse
@@ -464,12 +587,12 @@ export function AssistantView({
           })),
         )
       } catch {
-        setMessages([{ id: `${Date.now()}-e`, role: 'error', text: 'Gagal memuat riwayat sesi.' }])
+        setMessages([{ id: `${Date.now()}-e`, role: 'error', text: labels.loadSessionError }])
       } finally {
         setLoadingSession(false)
       }
     },
-    [fetchWithAuth],
+    [fetchWithAuth, labels.loadSessionError],
   )
 
   const sessions = sessionsData.sessions ?? []
@@ -489,7 +612,8 @@ export function AssistantView({
   const isSendingInActiveSession = sendingSessionId !== null && sendingSessionId === activeSessionId
   const canSend = enabled && !inputDisabled && !sending && prompt.trim().length > 0
   const activeSession = sessions.find((s) => s.id === activeSessionId)
-  const activeTitle = activeSession?.title || defaultTitle
+  const activeTitle =
+    activeSession?.title === 'New Session' ? labels.newSession : activeSession?.title || labels.defaultTitle
   const showUserCodeBadge = Boolean(sessionsData.is_superuser ?? isSuperuser)
 
   function handleBack() {
@@ -604,7 +728,11 @@ export function AssistantView({
         if (stillViewing) {
           setMessages((prev) => [
             ...prev,
-            { id: `${Date.now()}-e`, role: 'error', text: payload.error || payload.detail || 'Permintaan gagal diproses.' },
+            {
+              id: `${Date.now()}-e`,
+              role: 'error',
+              text: translateAssistantError(payload.error || payload.detail, labels.requestFailedError),
+            },
           ])
         }
         return
@@ -619,12 +747,12 @@ export function AssistantView({
       if (stillViewing) {
         setMessages((prev) => [
           ...prev,
-          { id: `${Date.now()}-a`, role: 'assistant', text: payload.reply || '(Respons kosong)', durationMs: payload.duration_ms },
+          { id: `${Date.now()}-a`, role: 'assistant', text: payload.reply || labels.emptyReply, durationMs: payload.duration_ms },
         ])
       }
     } catch {
       if (activeSessionIdRef.current === requestSessionId) {
-        setMessages((prev) => [...prev, { id: `${Date.now()}-e`, role: 'error', text: 'Gagal menghubungi server.' }])
+        setMessages((prev) => [...prev, { id: `${Date.now()}-e`, role: 'error', text: labels.networkError }])
       }
     } finally {
       setSendingSessionId(null)
@@ -653,7 +781,7 @@ export function AssistantView({
             className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
           >
             <IconPlus className="h-3.5 w-3.5" />
-            <span>Sesi Baru</span>
+            <span>{labels.newSession}</span>
           </button>
         )}
         {showUserCodeBadge && (
@@ -665,7 +793,7 @@ export function AssistantView({
                 sessionScope === 'all' ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-white' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'
               }`}
             >
-              Semua
+              {labels.scopeAll}
             </button>
             <button
               type="button"
@@ -674,19 +802,20 @@ export function AssistantView({
                 sessionScope === 'mine' ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-white' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'
               }`}
             >
-              Milik Saya
+              {labels.scopeMine}
             </button>
           </div>
         )}
       </div>
       <div className="flex-1 overflow-y-auto p-2">
         {sessions.length === 0 ? (
-          <p className="px-2 py-4 text-center text-xs text-gray-400 dark:text-gray-500">Belum ada riwayat.</p>
+          <p className="px-2 py-4 text-center text-xs text-gray-400 dark:text-gray-500">{labels.emptyHistory}</p>
         ) : (
           <ul className="space-y-1">
             {sessions.map((s) => {
               const active = s.id === activeSessionId
               const confirming = confirmDeleteId === s.id
+              const sessionLabel = s.title === 'New Session' ? labels.newSession : s.title
               return (
                 <li key={s.id} className="group relative">
                   <button
@@ -708,9 +837,9 @@ export function AssistantView({
                         ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
                         : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
                     }`}
-                    title={s.title}
+                    title={sessionLabel}
                   >
-                    <div className="truncate">{s.title}</div>
+                    <div className="truncate">{sessionLabel}</div>
                     {showUserCodeBadge && s.user_code && (
                       <span className="mt-1 inline-block rounded bg-gray-200/80 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                         {s.user_code}
@@ -722,8 +851,8 @@ export function AssistantView({
                       <button
                         type="button"
                         onClick={() => void handleDeleteSession(s.id)}
-                        aria-label="Konfirmasi hapus"
-                        title="Hapus"
+                        aria-label={labels.confirmDelete}
+                        title={labels.deleteTitle}
                         className="flex h-6 w-6 items-center justify-center rounded text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
                       >
                         <IconCheck />
@@ -731,8 +860,8 @@ export function AssistantView({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        aria-label="Batal hapus"
-                        title="Batal"
+                        aria-label={labels.cancelDelete}
+                        title={labels.cancelDelete}
                         className="flex h-6 w-6 items-center justify-center rounded text-gray-500 transition hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                       >
                         <IconClose />
@@ -742,8 +871,8 @@ export function AssistantView({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(s.id)}
-                      aria-label="Hapus sesi"
-                      title="Hapus sesi"
+                      aria-label={labels.deleteSession}
+                      title={labels.deleteSession}
                       className={`absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 ${
                         active ? 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100' : 'pointer-events-none opacity-0 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100'
                       }`}
@@ -772,11 +901,11 @@ export function AssistantView({
             <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
             <aside className="relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-white shadow-xl dark:bg-gray-900">
               <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2.5 dark:border-gray-800">
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">Riwayat Sesi</span>
+                <span className="text-sm font-semibold text-gray-900 dark:text-white">{labels.sessionHistory}</span>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  aria-label="Tutup riwayat"
+                  aria-label={labels.closeHistory}
                   className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                 >
                   <IconClose />
@@ -793,8 +922,8 @@ export function AssistantView({
               <button
                 type="button"
                 onClick={handleBack}
-                aria-label="Kembali"
-                title="Kembali"
+                aria-label={labels.back}
+                title={labels.back}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               >
                 <IconBack />
@@ -802,8 +931,8 @@ export function AssistantView({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                aria-label="Riwayat sesi"
-                title="Riwayat sesi"
+                aria-label={labels.sessionHistory}
+                title={labels.sessionHistory}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 lg:hidden dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               >
                 <IconHistory />
@@ -824,10 +953,10 @@ export function AssistantView({
                     const id = Number(e.target.value)
                     if (id > 0) void handleAssignOwner(id)
                   }}
-                  aria-label="Assign sesi ke user"
+                  aria-label={labels.assignToUser}
                   className="hidden h-7 max-w-[165px] rounded-md border border-gray-200 bg-white px-2 text-[11px] font-medium text-gray-600 focus:border-brand-500 focus:outline-none disabled:opacity-60 sm:block dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
                 >
-                  <option value="">Assign ke User...</option>
+                  <option value="">{labels.assignPlaceholder}</option>
                   {userList.map((u) => {
                     const label = u.code || `${u.first_name} ${u.last_name}`.trim()
                     return (
@@ -847,8 +976,8 @@ export function AssistantView({
                 <button
                   type="button"
                   onClick={() => void handleNewSession()}
-                  aria-label="Sesi baru"
-                  title="Sesi baru"
+                  aria-label={labels.newSession}
+                  title={labels.newSession}
                   className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 lg:hidden dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
                 >
                   <IconPlus />
@@ -868,31 +997,33 @@ export function AssistantView({
                     statusLoading || accessLoading ? 'bg-gray-400' : enabled ? 'bg-emerald-500' : 'bg-amber-500'
                   }`}
                 />
-                {statusLoading || accessLoading ? 'Memeriksa...' : enabled ? 'Aktif' : 'Nonaktif'}
+                {statusLoading || accessLoading ? labels.statusChecking : enabled ? labels.statusActive : labels.statusInactive}
               </span>
             </div>
           </div>
 
           {!statusLoading && !accessLoading && !enabled && (
             <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-              Fitur chat sedang tidak aktif.
+              {labels.bannerDisabled}
             </div>
           )}
           {!statusLoading && !accessLoading && enabled && inputDisabled && (
             <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-              Untuk mengaktifkan fitur chat, silakan hubungi developer.
+              {labels.bannerInputDisabled}
             </div>
           )}
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-gray-50/70 p-4 dark:bg-gray-950/40">
             {loadingSession ? (
-              <div className="m-auto text-center text-sm text-gray-500 dark:text-gray-400">Memuat sesi...</div>
+              <div className="m-auto text-center text-sm text-gray-500 dark:text-gray-400">{labels.loadingSession}</div>
             ) : messages.length === 0 ? (
-              <div className="m-auto text-center text-sm text-gray-500 dark:text-gray-400">Belum ada pesan.</div>
+              <div className="m-auto text-center text-sm text-gray-500 dark:text-gray-400">{labels.emptyMessages}</div>
             ) : (
               messages.map((msg, idx) => {
                 const parsed =
-                  msg.role === 'assistant' ? extractExcelPayload(msg.text) : { cleanText: msg.text, excel: null }
+                  msg.role === 'assistant'
+                    ? extractExcelPayload(msg.text, labels.defaultExcelTitle)
+                    : { cleanText: msg.text, excel: null }
                 const lastUserText =
                   msg.role === 'error'
                     ? [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text
@@ -905,8 +1036,8 @@ export function AssistantView({
                           type="button"
                           onClick={() => void sendPrompt(msg.text)}
                           disabled={!enabled || sending}
-                          aria-label="Kirim ulang"
-                          title="Kirim ulang"
+                          aria-label={labels.resend}
+                          title={labels.resend}
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 opacity-100 transition hover:bg-gray-200/70 hover:text-gray-700 disabled:opacity-40 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
                         >
                           <IconRetry />
@@ -928,8 +1059,8 @@ export function AssistantView({
                           type="button"
                           onClick={() => void sendPrompt(lastUserText)}
                           disabled={!enabled || sending}
-                          aria-label="Coba lagi"
-                          title="Coba lagi"
+                          aria-label={labels.retry}
+                          title={labels.retry}
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40"
                         >
                           <IconRetry />
@@ -945,7 +1076,9 @@ export function AssistantView({
                       >
                         <IconSheet />
                         <span>
-                          {downloadingId === msg.id ? 'Menyiapkan...' : `Download Excel (${parsed.excel.rows.length} baris)`}
+                          {downloadingId === msg.id
+                            ? labels.preparingExcel
+                            : `${labels.downloadExcelPrefix} (${parsed.excel.rows.length} ${labels.downloadExcelSuffix})`}
                         </span>
                       </button>
                     )}
@@ -975,7 +1108,7 @@ export function AssistantView({
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={inputDisabled ? 'Untuk mengaktifkan fitur chat, silakan hubungi developer.' : 'Tulis pertanyaan...'}
+                placeholder={inputDisabled ? labels.bannerInputDisabled : labels.promptPlaceholder}
                 maxLength={2000}
                 rows={1}
                 disabled={!enabled || inputDisabled || sending || accessLoading || statusLoading}
@@ -984,8 +1117,8 @@ export function AssistantView({
               <button
                 type="submit"
                 disabled={!canSend}
-                aria-label="Kirim"
-                title="Kirim"
+                aria-label={labels.send}
+                title={labels.send}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white transition hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 dark:disabled:bg-gray-700 dark:disabled:text-gray-500"
               >
                 <IconSend />

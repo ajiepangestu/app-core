@@ -161,7 +161,7 @@ func (r *Repository) AssignSessionOwner(ctx context.Context, sessionID, targetUs
 func (r *Repository) UpdateTitleIfDefault(ctx context.Context, sessionID uint, newTitle string) error {
 	return r.db.WithContext(ctx).
 		Model(&Session{}).
-		Where("id = ? AND title = ?", sessionID, "Sesi Baru").
+		Where("id = ? AND title IN ?", sessionID, []string{"New Session", "Sesi Baru"}).
 		Updates(map[string]any{"title": newTitle, "updated_at": time.Now()}).Error
 }
 
