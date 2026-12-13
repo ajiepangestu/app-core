@@ -47,6 +47,8 @@ export interface AssistantLabels {
   loadingStep3: string
   loadingStep4: string
   elapsedSuffix: string
+  queueBusyBanner: string
+  queueBusyWaiting: string
 }
 
 const DEFAULT_ASSISTANT_LABELS: AssistantLabels = {
@@ -88,6 +90,8 @@ const DEFAULT_ASSISTANT_LABELS: AssistantLabels = {
   loadingStep3: 'Mengolah & menggabungkan data...',
   loadingStep4: 'Menyusun jawaban...',
   elapsedSuffix: 'dtk',
+  queueBusyBanner: 'Ada pertanyaan lain sedang diproses. Pertanyaan Anda akan menunggu giliran.',
+  queueBusyWaiting: 'Menunggu giliran (pertanyaan lain sedang diproses)...',
 }
 
 const ASSISTANT_ERROR_MAP: Record<string, string> = {
@@ -167,6 +171,9 @@ interface StatusResponse {
   daily_quota?: number
   used_today?: number
   input_disabled?: boolean
+  busy?: boolean
+  queue_len?: number
+  queue_cap?: number
 }
 
 interface SessionsResponse {
@@ -529,6 +536,7 @@ export function AssistantView({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [sendingSessionId, setSendingSessionId] = useState<number | null>(null)
+  const [queuedOnSend, setQueuedOnSend] = useState(false)
   const [loadingElapsed, setLoadingElapsed] = useState(0)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [assigning, setAssigning] = useState(false)
@@ -536,6 +544,7 @@ export function AssistantView({
   useEffect(() => {
     if (sendingSessionId === null) {
       setLoadingElapsed(0)
+      setQueuedOnSend(false)
       return
     }
     setLoadingElapsed(0)
@@ -745,6 +754,7 @@ export function AssistantView({
     } else {
       setMessages((prev) => (prev[prev.length - 1]?.role === 'error' ? prev.slice(0, -1) : prev))
     }
+    setQueuedOnSend(Boolean(statusData?.busy))
     setSendingSessionId(requestSessionId ?? -1)
 
     try {
@@ -1050,6 +1060,11 @@ export function AssistantView({
               {labels.bannerInputDisabled}
             </div>
           )}
+          {!statusLoading && !accessLoading && enabled && !inputDisabled && statusData?.busy && !isSendingInActiveSession && (
+            <div className="shrink-0 border-b border-sky-200 bg-sky-50 px-4 py-1.5 text-xs font-medium text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
+              {labels.queueBusyBanner}
+            </div>
+          )}
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-gray-50/70 p-4 dark:bg-gray-950/40">
             {loadingSession ? (
@@ -1138,13 +1153,15 @@ export function AssistantView({
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500" />
                   </span>
                   <span className="font-medium">
-                    {loadingElapsed < 3
-                      ? labels.loadingStep1
-                      : loadingElapsed < 8
-                        ? labels.loadingStep2
-                        : loadingElapsed < 16
-                          ? labels.loadingStep3
-                          : labels.loadingStep4}
+                    {queuedOnSend && loadingElapsed < 5
+                      ? labels.queueBusyWaiting
+                      : loadingElapsed < 3
+                        ? labels.loadingStep1
+                        : loadingElapsed < 8
+                          ? labels.loadingStep2
+                          : loadingElapsed < 16
+                            ? labels.loadingStep3
+                            : labels.loadingStep4}
                   </span>
                   <span className="tabular-nums text-[11px] text-gray-400 dark:text-gray-500">
                     ({loadingElapsed} {labels.elapsedSuffix})

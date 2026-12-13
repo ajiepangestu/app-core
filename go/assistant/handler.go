@@ -144,6 +144,37 @@ func startOfToday(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 }
 
+type bridgeHealthResponse struct {
+	Busy     bool `json:"busy"`
+	QueueLen int  `json:"queue_len"`
+	QueueCap int  `json:"queue_cap"`
+}
+
+func (h *Handler) fetchBridgeQueueStatus(ctx context.Context) bridgeHealthResponse {
+	if h.opts.BridgeURL == "" {
+		return bridgeHealthResponse{}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, h.opts.BridgeURL+"/healthz", nil)
+	if err != nil {
+		return bridgeHealthResponse{}
+	}
+	resp, err := h.opts.HTTPClient.Do(req)
+	if err != nil {
+		return bridgeHealthResponse{}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return bridgeHealthResponse{}
+	}
+	var out bridgeHealthResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&out); err != nil {
+		return bridgeHealthResponse{}
+	}
+	return out
+}
+
 func (h *Handler) Status(c fiber.Ctx) error {
 	configured := h.opts.BridgeURL != "" && h.opts.BridgeTok != ""
 	super := h.isSuperuser(c)
@@ -153,12 +184,19 @@ func (h *Handler) Status(c fiber.Ctx) error {
 			usedToday = n
 		}
 	}
+	var queue bridgeHealthResponse
+	if h.opts.Enabled && configured {
+		queue = h.fetchBridgeQueueStatus(c.Context())
+	}
 	return c.JSON(fiber.Map{
 		"enabled":        h.opts.Enabled && configured,
 		"unlimited":      super,
 		"daily_quota":    h.opts.DailyQuota,
 		"used_today":     usedToday,
 		"input_disabled": !super && h.opts.InputDisabled,
+		"busy":           queue.Busy,
+		"queue_len":      queue.QueueLen,
+		"queue_cap":      queue.QueueCap,
 	})
 }
 
