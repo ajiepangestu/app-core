@@ -37,9 +37,21 @@ export function useAccumulatedRows<Row>({
     onSync: () => {
       if (!rows || (rows.length === 0 && serverPage === undefined)) return
       const batchPage = serverPage ?? currentPage
-      if (batchPage === 1 || batchPage === lastLoadedPage || lastLoadedPage === 0) {
+      if (batchPage === 1 || lastLoadedPage === 0) {
         setLastLoadedPage(batchPage)
         setAccumulatedRows(rows)
+        return
+      }
+      if (batchPage === lastLoadedPage) {
+        setAccumulatedRows((prev) => {
+          const freshById = new Map(rows.map((row) => [getRowId(row), row]))
+          const updated = prev.map((row) => freshById.get(getRowId(row)) ?? row)
+          const existingIds = new Set(prev.map(getRowId))
+          const newRows = rows.filter((row) => !existingIds.has(getRowId(row)))
+          return newRows.length === 0 && updated.every((row, i) => row === prev[i])
+            ? prev
+            : [...updated, ...newRows]
+        })
         return
       }
       setLastLoadedPage(batchPage)
