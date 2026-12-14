@@ -174,6 +174,7 @@ interface ChatMessage {
   role: 'user' | 'assistant' | 'error'
   text: string
   durationMs?: number
+  createdAt?: string
 }
 
 interface ChatSession {
@@ -207,6 +208,7 @@ interface SessionDetailResponse {
     role: 'user' | 'assistant'
     content: string
     duration_ms?: number
+    created_at?: string
   }>
 }
 
@@ -372,6 +374,42 @@ function cleanStatusCodes(text: string): string {
     /\b(Terjual|Ready|Delivery Order|Booked|Cleared|Settled|Void)\s*\(`?(?:sold|ready|delivery_order|booked|cleared|settled|void)`?\)/gi,
     '$1',
   )
+}
+
+function parseValidDate(iso?: string): Date | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+function formatMessageTime(iso?: string): string | null {
+  const d = parseValidDate(iso)
+  if (!d) return null
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+function getMessageDateKey(iso?: string): string | null {
+  const d = parseValidDate(iso)
+  if (!d) return null
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function formatDateDivider(iso: string): string {
+  const d = parseValidDate(iso)
+  if (!d) return ''
+  const now = new Date()
+  const todayKey = getMessageDateKey(now.toISOString())
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  const yesterdayKey = getMessageDateKey(yesterday.toISOString())
+  const msgKey = getMessageDateKey(iso)
+  if (msgKey === todayKey) return 'Hari ini'
+  if (msgKey === yesterdayKey) return 'Kemarin'
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function renderMessageText(rawText: string, isUser: boolean): ReactNode {
@@ -779,6 +817,7 @@ export function AssistantView({
             role: m.role,
             text: m.content,
             durationMs: m.duration_ms,
+            createdAt: m.created_at,
           })),
         )
       } catch {
@@ -897,7 +936,7 @@ export function AssistantView({
 
     const requestSessionId = activeSessionId
     if (!overrideText) {
-      setMessages((prev) => [...prev, { id: `${Date.now()}-u`, role: 'user', text: trimmed }])
+      setMessages((prev) => [...prev, { id: `${Date.now()}-u`, role: 'user', text: trimmed, createdAt: new Date().toISOString() }])
       setPrompt('')
     } else {
       setMessages((prev) => (prev[prev.length - 1]?.role === 'error' ? prev.slice(0, -1) : prev))
@@ -928,6 +967,7 @@ export function AssistantView({
               id: `${Date.now()}-e`,
               role: 'error',
               text: translateAssistantError(payload.error || payload.detail, labels.requestFailedError),
+              createdAt: new Date().toISOString(),
             },
           ])
         }
@@ -943,12 +983,12 @@ export function AssistantView({
       if (stillViewing) {
         setMessages((prev) => [
           ...prev,
-          { id: `${Date.now()}-a`, role: 'assistant', text: payload.reply || labels.emptyReply, durationMs: payload.duration_ms },
+          { id: `${Date.now()}-a`, role: 'assistant', text: payload.reply || labels.emptyReply, durationMs: payload.duration_ms, createdAt: new Date().toISOString() },
         ])
       }
     } catch {
       if (activeSessionIdRef.current === requestSessionId) {
-        setMessages((prev) => [...prev, { id: `${Date.now()}-e`, role: 'error', text: labels.networkError }])
+        setMessages((prev) => [...prev, { id: `${Date.now()}-e`, role: 'error', text: labels.networkError, createdAt: new Date().toISOString() }])
       }
     } finally {
       setSendingSessionId(null)
@@ -1234,70 +1274,93 @@ export function AssistantView({
                   msg.role === 'error'
                     ? [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text
                     : undefined
+                const timeLabel = formatMessageTime(msg.createdAt)
+                const dateKey = getMessageDateKey(msg.createdAt)
+                const prevDateKey = idx > 0 ? getMessageDateKey(messages[idx - 1].createdAt) : null
+                const showDateDivider = Boolean(dateKey && msg.createdAt && dateKey !== prevDateKey)
                 return (
-                  <div key={msg.id} className={`group flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[75%]">
-                      {msg.role === 'user' && !inputDisabled && (
-                        <button
-                          type="button"
-                          onClick={() => void sendPrompt(msg.text)}
-                          disabled={!enabled || sending}
-                          aria-label={labels.resend}
-                          title={labels.resend}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 opacity-100 transition hover:bg-gray-200/70 hover:text-gray-700 disabled:opacity-40 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                        >
-                          <IconRetry />
-                        </button>
-                      )}
-                      <div
-                        className={`min-w-0 break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                          msg.role === 'user'
-                            ? 'rounded-br-sm bg-brand-500 text-white shadow-xs'
-                            : msg.role === 'error'
-                              ? 'rounded-bl-sm border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
-                              : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100'
-                        }`}
-                      >
-                        {renderMessageBlocks(parsed.cleanText, msg.role === 'user')}
+                  <div key={msg.id} className="contents">
+                    {showDateDivider && msg.createdAt && (
+                      <div className="my-1 flex justify-center">
+                        <span className="rounded-full bg-gray-200/80 px-3 py-1 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                          {formatDateDivider(msg.createdAt)}
+                        </span>
                       </div>
-                      {msg.role === 'error' && lastUserText && !inputDisabled && (
+                    )}
+                    <div className={`group flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                      <div className="flex max-w-[85%] items-center gap-1.5 sm:max-w-[75%]">
+                        {msg.role === 'user' && !inputDisabled && (
+                          <button
+                            type="button"
+                            onClick={() => void sendPrompt(msg.text)}
+                            disabled={!enabled || sending}
+                            aria-label={labels.resend}
+                            title={labels.resend}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 opacity-100 transition hover:bg-gray-200/70 hover:text-gray-700 disabled:opacity-40 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                          >
+                            <IconRetry />
+                          </button>
+                        )}
+                        <div
+                          className={`min-w-0 break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                            msg.role === 'user'
+                              ? 'rounded-br-sm bg-brand-500 text-white shadow-xs'
+                              : msg.role === 'error'
+                                ? 'rounded-bl-sm border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
+                                : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100'
+                          }`}
+                        >
+                          {renderMessageBlocks(parsed.cleanText, msg.role === 'user')}
+                          {(timeLabel || msg.durationMs !== undefined) && (
+                            <div
+                              className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] leading-none tabular-nums ${
+                                msg.role === 'user'
+                                  ? 'text-white/75'
+                                  : msg.role === 'error'
+                                    ? 'text-red-500/80 dark:text-red-400/80'
+                                    : 'text-gray-400 dark:text-gray-500'
+                              }`}
+                            >
+                              {msg.durationMs !== undefined && <span>{(msg.durationMs / 1000).toFixed(1)}s</span>}
+                              {msg.durationMs !== undefined && timeLabel && <span aria-hidden="true">·</span>}
+                              {timeLabel && <span>{timeLabel}</span>}
+                            </div>
+                          )}
+                        </div>
+                        {msg.role === 'error' && lastUserText && !inputDisabled && (
+                          <button
+                            type="button"
+                            onClick={() => void sendPrompt(lastUserText)}
+                            disabled={!enabled || sending}
+                            aria-label={labels.retry}
+                            title={labels.retry}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <IconRetry />
+                          </button>
+                        )}
+                      </div>
+                      {parsed.chart && (
+                        <div className="mt-2 w-full max-w-[92%] sm:max-w-[82%]">
+                          {renderChart ? renderChart(parsed.chart) : <FallbackAssistantChart data={parsed.chart} />}
+                        </div>
+                      )}
+                      {parsed.excel && (
                         <button
                           type="button"
-                          onClick={() => void sendPrompt(lastUserText)}
-                          disabled={!enabled || sending}
-                          aria-label={labels.retry}
-                          title={labels.retry}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40"
+                          onClick={() => void handleDownloadExcel(msg.id, parsed.excel!)}
+                          disabled={downloadingId === msg.id}
+                          className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
                         >
-                          <IconRetry />
+                          <IconSheet />
+                          <span>
+                            {downloadingId === msg.id
+                              ? labels.preparingExcel
+                              : `${labels.downloadExcelPrefix} (${parsed.excel.rows.length} ${labels.downloadExcelSuffix})`}
+                          </span>
                         </button>
                       )}
                     </div>
-                    {parsed.chart && (
-                      <div className="mt-2 w-full max-w-[92%] sm:max-w-[82%]">
-                        {renderChart ? renderChart(parsed.chart) : <FallbackAssistantChart data={parsed.chart} />}
-                      </div>
-                    )}
-                    {parsed.excel && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDownloadExcel(msg.id, parsed.excel!)}
-                        disabled={downloadingId === msg.id}
-                        className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-                      >
-                        <IconSheet />
-                        <span>
-                          {downloadingId === msg.id
-                            ? labels.preparingExcel
-                            : `${labels.downloadExcelPrefix} (${parsed.excel.rows.length} ${labels.downloadExcelSuffix})`}
-                        </span>
-                      </button>
-                    )}
-                    {msg.durationMs !== undefined && (
-                      <span className="mt-1 px-1 text-[11px] text-gray-400 dark:text-gray-500">
-                        {(msg.durationMs / 1000).toFixed(1)}s
-                      </span>
-                    )}
                   </div>
                 )
               })
