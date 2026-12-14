@@ -570,21 +570,34 @@ function renderMessageBlocks(text: string, isUser: boolean): ReactNode {
     }
 
     // Ordered list (1. item, 2) item) with optional indented sub-bullets
-    if (/^\d+[.)]\s+/.test(trimmed)) {
+    const orderedMatch = trimmed.match(/^(\d+)[.)]\s+/)
+    if (orderedMatch) {
       flushText(`t-${i}`)
+      const startNum = Number.parseInt(orderedMatch[1], 10)
       const items: Array<{ text: string; children: string[] }> = []
-      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-        const textLine = lines[i].replace(/^\s*\d+[.)]\s+/, '')
+      while (i < lines.length) {
+        const curTrimmed = lines[i].trim()
+        if (!/^\d+[.)]\s+/.test(curTrimmed)) break
+        const textLine = curTrimmed.replace(/^\d+[.)]\s+/, '')
         i++
         const children: string[] = []
-        while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+        while (i < lines.length && /^\s+[-*]\s+/.test(lines[i])) {
           children.push(lines[i].replace(/^\s+[-*]\s+/, ''))
           i++
         }
         items.push({ text: textLine, children })
+        let peek = i
+        while (peek < lines.length && lines[peek].trim() === '') peek++
+        if (peek > i && peek < lines.length && /^\d+[.)]\s+/.test(lines[peek].trim())) {
+          i = peek
+        }
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1 list-decimal space-y-1 pl-5">
+        <ol
+          key={`ol-${i}`}
+          start={startNum > 1 ? startNum : undefined}
+          className="my-1 list-decimal space-y-1 pl-5"
+        >
           {items.map((item, li) => (
             <li key={li} className="break-words">
               {renderMessageText(item.text, isUser)}
