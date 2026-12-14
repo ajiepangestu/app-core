@@ -37,7 +37,15 @@ export function useAccumulatedRows<Row>({
     onSync: () => {
       if (!rows || (rows.length === 0 && serverPage === undefined)) return
       const batchPage = serverPage ?? currentPage
-      if (batchPage === 1 || lastLoadedPage === 0) {
+      if (batchPage === 1) {
+        setLastLoadedPage(1)
+        setAccumulatedRows(rows)
+        return
+      }
+      if (lastLoadedPage === 0) {
+        // Ignore stale page > 1 responses arriving after resetAccumulation()
+        // (e.g. while keepPreviousData still holds page 2) or on mount expecting page 1.
+        if (currentPage === 1) return
         setLastLoadedPage(batchPage)
         setAccumulatedRows(rows)
         return

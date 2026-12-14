@@ -130,3 +130,40 @@ test('useAccumulatedRows preserves page 1 rows when page 2 revalidates', async (
 
   await act(async () => renderer.unmount())
 })
+
+
+test('useAccumulatedRows ignores stale page 2 response after resetAccumulation while waiting for page 1', async () => {
+  const page1 = [{ id: 1 }, { id: 2 }]
+  const page2 = [{ id: 3 }]
+  const stalePage2 = [{ id: 3, updated: true }]
+  const freshPage1 = [{ id: 10 }, { id: 11 }]
+  const { renderer, getResult, rerender } = await renderRowsHook({
+    rows: page1,
+    currentPage: 1,
+    serverPage: 1,
+  })
+
+  await rerender({ rows: page2, currentPage: 2, serverPage: 2 })
+  assert.equal(getResult().accumulatedRows.length, 3)
+
+  await act(async () => {
+    getResult().resetAccumulation()
+  })
+  assert.equal(getResult().lastLoadedPage, 0)
+
+  // Stale page 2 revalidation arrives while currentPage has already been reset to 1.
+  await rerender({ rows: stalePage2, currentPage: 1, serverPage: 2 })
+  assert.deepEqual(getResult().accumulatedRows, [
+    { id: 1 },
+    { id: 2 },
+    { id: 3 },
+  ])
+  assert.equal(getResult().lastLoadedPage, 0)
+
+  // Once fresh page 1 arrives, accumulatedRows resets cleanly to page 1.
+  await rerender({ rows: freshPage1, currentPage: 1, serverPage: 1 })
+  assert.deepEqual(getResult().accumulatedRows, freshPage1)
+  assert.equal(getResult().lastLoadedPage, 1)
+
+  await act(async () => renderer.unmount())
+})
