@@ -4,6 +4,27 @@ All notable changes to `app-core` are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure.
 
+## [0.17.0] - 2026-12-26
+
+### Added
+
+- `go/rbac`: `(*Policy).RolesWithPermission()` and `RegisterIntrospectionRoutes()` (`/rbac/access`, `/rbac/matrix`).
+- `go/env`: `AssistantConfig` and `LoadAssistantConfig()`.
+- `go/assistant`: `Options.PromptContextFunc` hook for per-user prompt context injection without custom HTTP transport wrappers.
+- `go/middleware` & `go/serverbase`: `RequestDeadlineForRoutes()` and `Options.RouteDeadlineOverride` (extending default `/api/assistant` deadline to `80s`), and aligned default `BodyLimit` to `middleware.FiberHardBodyLimit` (`12 MiB`).
+- `web/src/auth/bffRoutes.ts`: `createApiProxyHandlers()`, `createMediaProxyHandler()`, and `createSessionRouteHandlers()`.
+- `web/src/nextConfig.ts`: `createSecurityHeaders()` and `createAppNextConfig()`.
+- `web/src/constants/date.ts`: shared Indonesian month/year constants and helpers (`MONTH_OPTIONS`, `getMonthName`, `getCurrentYear`, `getYearOptions`).
+- `scripts/`: canonical repository check/scaffold scripts copied from the showroom template.
+- `.github/workflows/ci.yml`: CI workflow for `go/`, `tools/`, and `web/`.
+
+### Fixed
+
+- `web/src/auth/proxy.ts`: fixed unreachable `next-action` validation before `405` method rejection, added `publicPrefixes` and opt-in `useNonceCsp`.
+- `tools/pg-mcp-readonly`: added `PG_DSN` environment variable support.
+- `README.md`: corrected `src/auth/middleware.ts` reference to `src/auth/proxy.ts` (`createAuthProxy`).
+- Removed orphaned `svelte/node_modules/` directory.
+
 ## [0.15.0] - 2026-12-11
 
 ### Added

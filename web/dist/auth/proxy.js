@@ -8,7 +8,9 @@ export function createAuthProxy(options = {}) {
     const accessTokenCookie = options.accessTokenCookie ?? defaults.ACCESS_TOKEN_COOKIE;
     const refreshTokenCookie = options.refreshTokenCookie ?? defaults.REFRESH_TOKEN_COOKIE;
     const publicRoutes = options.publicRoutes ?? ['/signin', '/signout'];
+    const publicPrefixes = options.publicPrefixes ?? [];
     const defaultAuthenticatedRoute = options.defaultAuthenticatedRoute ?? '/dashboard';
+    const useNonceCsp = options.useNonceCsp ?? false;
     const connectSrc = options.connectSrc ?? ["'self'", 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org'];
     const imgSrc = options.imgSrc ?? [
         "'self'",
@@ -18,9 +20,6 @@ export function createAuthProxy(options = {}) {
         'https://tile.openstreetmap.org',
     ];
     return function proxy(request) {
-        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
-            return new NextResponse('Method Not Allowed', { status: 405 });
-        }
         const nextActionHeader = request.headers.get('next-action');
         if (nextActionHeader) {
             const isValidServerActionId = /^[a-f0-9]{40,64}(#[a-zA-Z0-9_$]+)?$/.test(nextActionHeader);
@@ -28,8 +27,13 @@ export function createAuthProxy(options = {}) {
                 return new NextResponse('Invalid or missing server action ID', { status: 400 });
             }
         }
-        const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-        const scriptSources = ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
+            return new NextResponse('Method Not Allowed', { status: 405 });
+        }
+        const nonce = useNonceCsp ? Buffer.from(crypto.randomUUID()).toString('base64') : '';
+        const scriptSources = useNonceCsp
+            ? ["'self'", `'nonce-${nonce}'`]
+            : ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
         const cspHeader = [
             "default-src 'self'",
             "base-uri 'self'",
@@ -48,16 +52,20 @@ export function createAuthProxy(options = {}) {
             "worker-src 'self' blob:",
         ].join('; ');
         const requestHeaders = new Headers(request.headers);
-        requestHeaders.set('x-nonce', nonce);
+        if (useNonceCsp) {
+            requestHeaders.set('x-nonce', nonce);
+        }
         requestHeaders.set('Content-Security-Policy', cspHeader);
         const accessToken = request.cookies.get(accessTokenCookie)?.value;
         const refreshToken = request.cookies.get(refreshTokenCookie)?.value;
         const { pathname } = request.nextUrl;
         let response;
+        const isPublicRoute = publicRoutes.includes(pathname) ||
+            publicPrefixes.some((prefix) => pathname.startsWith(prefix));
         if (accessToken && pathname === '/signin') {
             response = NextResponse.redirect(new URL(defaultAuthenticatedRoute, request.url));
         }
-        else if (publicRoutes.includes(pathname)) {
+        else if (isPublicRoute) {
             response = NextResponse.next({ request: { headers: requestHeaders } });
         }
         else if (!accessToken && !refreshToken) {

@@ -45,6 +45,18 @@ func TestNewAppProbesAndNotFound(t *testing.T) {
 		}
 	}
 
+	prodApp := NewApp(Options{AppName: "prod", AppEnv: "production", CORSAllowedOrigins: []string{"http://localhost:3000"}, Logger: logger})
+	RegisterDiagnostics(prodApp, db, "prod", "production")
+	RegisterNotFound(prodApp)
+	prodDiagResp, err := prodApp.Test(httptest.NewRequest(http.MethodGet, "/system/diagnostics", nil))
+	if err != nil {
+		t.Fatalf("prod diagnostics failed: %v", err)
+	}
+	prodDiagResp.Body.Close()
+	if prodDiagResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("prod diagnostics without auth middleware = %d, want 404", prodDiagResp.StatusCode)
+	}
+
 	notFoundResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/missing", nil))
 	if err != nil {
 		t.Fatalf("not-found request failed: %v", err)

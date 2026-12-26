@@ -63,9 +63,10 @@ type Options struct {
 	Checker       rbac.SuperuserChecker
 	DailyQuota    int
 	RatePerMin    int
-	InputDisabled bool
-	PromptGuide   string
-	AllowedRoles  []string
+	InputDisabled     bool
+	PromptGuide       string
+	PromptContextFunc func(ctx context.Context, userID uint) string
+	AllowedRoles      []string
 }
 
 type Handler struct {
@@ -493,10 +494,17 @@ func (h *Handler) Chat(c fiber.Ctx) error {
 		}
 	}
 
+	bridgePrompt := ensureChartInstruction(h.opts.PromptGuide) + prompt
+	if h.opts.PromptContextFunc != nil {
+		if note := strings.TrimSpace(h.opts.PromptContextFunc(c.Context(), userID)); note != "" {
+			bridgePrompt = note + "\n\n" + bridgePrompt
+		}
+	}
+
 	payload, err := json.Marshal(bridgeRequest{
 		TenantID:       h.opts.TenantID,
 		UserID:         userID,
-		Prompt:         ensureChartInstruction(h.opts.PromptGuide) + prompt,
+		Prompt:         bridgePrompt,
 		ConversationID: session.AgyConversationID,
 	})
 	if err != nil {

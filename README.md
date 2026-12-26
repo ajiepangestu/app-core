@@ -26,7 +26,7 @@ Shared domain-agnostic Go platform packages (`go/`) and Next.js/TypeScript core 
 - `validation`: Struct validation and field-error extraction helpers
 
 ### `web/` (`@ajiepangestu/web-core`)
-- `src/auth/`: `bff.ts` (`createBffAuth`), `csrf.ts`, `middleware.ts` (`createAuthMiddleware`), `sessionClient.ts`, `sessionCookies.ts` (supports `NEXT_PUBLIC_APP_SLUG` via `getDefaultSessionCookieNames`)
+- `src/auth/`: `bff.ts` (`createBffAuth`), `csrf.ts`, `proxy.ts` (`createAuthProxy`), `sessionClient.ts`, `sessionCookies.ts` (supports `NEXT_PUBLIC_APP_SLUG` via `getDefaultSessionCookieNames`)
 - `src/components/`: `ErrorBoundary.tsx`, `GridShape.tsx`, `LoadingModal.tsx`, `LoadingOverlay.tsx`, `RbacManagementView.tsx`
 - `src/context/`: `AlertContext.tsx`, `AuthContext.tsx`, `LoadingContext.tsx`, `PWAContext.tsx`, `SidebarContext.tsx` (uses `NEXT_PUBLIC_APP_SLUG` for default storage/prompt keys)
 - `src/hooks/`: `useAccumulatedRows.ts`, `useAsyncAction.ts`, `useCrudTable.ts`, `useDataTable.ts`, `useDelayedLoading.ts`, `useDropdownOptions.ts`, `useFileDownload.ts`, `useInitialOption.ts`, `useOnSearch.ts`, `usePaginatedApi.ts`, `useProtectedMediaUrl.ts`, `useRenderTimeSync.ts`, `useRbacManageAccess.ts`, `useTableInitialLoad.ts`, `useUserInfoSingleton.ts`

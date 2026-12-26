@@ -46,13 +46,12 @@ type queryArgs struct {
 const maxRows = 500
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pg-mcp-readonly <postgres_dsn>")
-		os.Exit(2)
+	dsn := strings.TrimSpace(os.Getenv("PG_DSN"))
+	if dsn == "" && len(os.Args) >= 2 {
+		dsn = strings.TrimSpace(os.Args[1])
 	}
-	dsn := strings.TrimSpace(os.Args[1])
 	if dsn == "" {
-		fmt.Fprintln(os.Stderr, "postgres DSN must not be empty")
+		fmt.Fprintln(os.Stderr, "usage: PG_DSN=<postgres_dsn> pg-mcp-readonly (or pass DSN as first argument)")
 		os.Exit(2)
 	}
 
