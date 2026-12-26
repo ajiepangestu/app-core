@@ -14,6 +14,10 @@
    - Any change under `web/src/` MUST rebuild `web/dist/` (`cd web && npm test`) and commit the updated `dist/` output.
    - Keep `web/package.json` `version`, `CHANGELOG.md`, and `README.md` synchronized with every release tag.
 5. **Release Order**: Always test, tag, and push `app-core` (`go/vX.Y.Z` and `vX.Y.Z`) *before* bumping versions or removing local `replace` directives in consumer apps.
+6. **Data Deletion & Lifecycle Standard (Consumer Schema Policy)**:
+   - **Master Data** (`users`, `customers`, `items`, `suppliers`, `brands`, `branches`, etc.): Use `gorm.DeletedAt` (with partial unique index `WHERE deleted_at IS NULL`) OR `is_active` + `ON DELETE RESTRICT`. Never use raw `*time.Time` for soft-delete.
+   - **Core Transactions & Ledgers** (`sales_*`, `purchase_*`, `stock_units`, `stock_entries`, `invoices`, `*_movements`): **Never delete** (neither hard nor soft `deleted_at`) — use `status` (`draft`/`active`/`void`/`cancelled`).
+   - **Mapping / Junction / Technical Tables** (`*_aliases`, `*_conversions`, `*_owners`, `auth_refresh_sessions`, `*_outbox`, `sandbox_chat_*`): Always **hard-delete / prune**; never add `deleted_at`.
 
 ## Verification Before Commit
 
