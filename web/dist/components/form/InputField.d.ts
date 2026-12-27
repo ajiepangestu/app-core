@@ -1,0 +1,32 @@
+import React from 'react';
+export interface InputFieldProps {
+    type?: 'text' | 'number' | 'email' | 'password' | 'date' | 'time' | string;
+    id?: string;
+    name?: string;
+    placeholder?: string;
+    defaultValue?: string | number;
+    onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+    onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+    inputRef?: React.Ref<HTMLInputElement>;
+    className?: string;
+    min?: string;
+    max?: string;
+    step?: number;
+    disabled?: boolean;
+    readOnly?: boolean;
+    success?: boolean;
+    error?: boolean;
+    value?: string | number;
+    hint?: string;
+    label?: string;
+    required?: boolean;
+    icon?: React.ReactNode;
+    suffix?: string;
+    showPasswordToggle?: boolean;
+    size?: 'xs' | 'sm' | 'md' | 'lg';
+    preserveCase?: boolean;
+    inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+}
+export declare const InputField: React.FC<InputFieldProps>;
+export default InputField;

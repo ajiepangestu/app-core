@@ -6,6 +6,11 @@ import AccessDenied from '../dist/components/auth/AccessDenied.js'
 import SignOutMessage from '../dist/components/auth/SignOutMessage.js'
 import Form from '../dist/components/form/Form.js'
 import Label from '../dist/components/form/Label.js'
+import Checkbox from '../dist/components/form/Checkbox.js'
+import CheckboxGroup from '../dist/components/form/CheckboxGroup.js'
+import InputField from '../dist/components/form/InputField.js'
+import TextAreaField from '../dist/components/form/TextAreaField.js'
+import CurrencyInput from '../dist/components/form/CurrencyInput.js'
 import TableFilterField from '../dist/components/tables/TableFilterField.js'
 import ChildTableHeader from '../dist/components/tables/ChildTableHeader.js'
 import ActiveFilterBar from '../dist/components/tables/ActiveFilterBar.js'
@@ -104,4 +109,29 @@ test('Form, Label, and TableFilterField render cleanly', () => {
     React.createElement(FormFooterProvider, null, React.createElement('span', null, 'ok')),
   )
   assert.equal(providerTree.type, 'span')
+
+  const checkboxTree = renderTree(
+    React.createElement(CheckboxGroup, {
+      options: [{ value: 'a', label: 'A' }],
+      value: ['a'],
+      onChange: () => {},
+    }),
+  )
+  assert.ok(JSON.stringify(checkboxTree).includes('A'))
+
+  const inputTree = renderTree(
+    React.createElement(InputField, { label: 'Harga', value: '100', onChange: () => {} }),
+  )
+  assert.ok(JSON.stringify(inputTree).includes('Harga'))
+
+  const currencyTree = renderTree(
+    React.createElement(CurrencyInput, { label: 'Total', value: '1.000', onChange: () => {} }),
+  )
+  assert.ok(JSON.stringify(currencyTree).includes('Total'))
+
+  const textareaTree = renderTree(
+    React.createElement(TextAreaField, { name: 'notes', label: 'Catatan', value: '', onChange: () => {} }),
+  )
+  assert.ok(JSON.stringify(textareaTree).includes('Catatan'))
+  assert.equal(typeof Checkbox, 'function')
 })
