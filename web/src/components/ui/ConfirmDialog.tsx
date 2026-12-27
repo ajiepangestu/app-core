@@ -22,7 +22,7 @@ export interface ConfirmDialogProps {
 function DefaultWarningIcon() {
   return (
     <svg
-      className="h-5 w-5 text-amber-500"
+      className="h-5 w-5 text-warning-500"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

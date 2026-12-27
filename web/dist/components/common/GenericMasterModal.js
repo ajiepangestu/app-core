@@ -5,7 +5,7 @@ import Modal from '../ui/Modal.js';
 import ModalFooterActions from '../ui/ModalFooterActions.js';
 import { useRenderTimeSync } from '../../hooks/useRenderTimeSync.js';
 import { focusFirstErrorOrRequiredField } from '../../utils/formFocus.js';
-export function createGenericMasterModal({ extractProblemFieldErrors, extractErrorMessage, reportError, renderForm, renderFooter, compact = false, bodyClassName = 'p-4 sm:p-5 flex flex-col gap-3.5', errorClassName = 'rounded-lg bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-950/20 dark:text-red-400', formId = 'generic-master-modal-form', }) {
+export function createGenericMasterModal({ extractProblemFieldErrors, extractErrorMessage, reportError, renderForm, renderFooter, compact = false, bodyClassName = 'p-4 sm:p-5 flex flex-col gap-3.5', errorClassName = 'rounded-lg bg-error-50 p-2.5 text-xs text-error-600 dark:bg-error-950/20 dark:text-error-400', formId = 'generic-master-modal-form', }) {
     return function GenericMasterModal({ isOpen, onClose, item, titleEntity, initialValues, fields, onSave, onSuccess, }) {
         const [formData, setFormData] = useState(() => initialValues(item));
         const [showErrorMessage, setShowErrorMessage] = useState({});

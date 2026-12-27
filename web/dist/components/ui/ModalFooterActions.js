@@ -20,6 +20,6 @@ export function ModalFooterActions({ onCancel, submitFormId, onSubmit, submittin
             }
         }
     };
-    return (_jsxs("div", { className: className, children: [_jsx(Button, { type: "button", variant: "outline", size: "xs", onClick: onCancel, disabled: submitting, className: "h-7 text-[10px]", children: cancelText }), _jsx(Button, { type: submitFormId ? 'submit' : 'button', form: submitFormId, onClick: handleClick, variant: submitVariant, size: "xs", disabled: submitting || submitDisabled, className: `h-7 text-[10px] font-bold ${isDanger ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'}`, children: submitting ? loadingText : submitText })] }));
+    return (_jsxs("div", { className: className, children: [_jsx(Button, { type: "button", variant: "outline", size: "xs", onClick: onCancel, disabled: submitting, className: "h-7 text-[10px]", children: cancelText }), _jsx(Button, { type: submitFormId ? 'submit' : 'button', form: submitFormId, onClick: handleClick, variant: submitVariant, size: "xs", disabled: submitting || submitDisabled, className: `h-7 text-[10px] font-bold ${isDanger ? 'bg-error-600 hover:bg-error-700 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'}`, children: submitting ? loadingText : submitText })] }));
 }
 export default ModalFooterActions;

@@ -69,7 +69,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
   default:
     'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
-  danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-2 focus:ring-red-500/30',
+  danger: 'bg-error-600 text-white hover:bg-error-700 focus:ring-2 focus:ring-error-500/30',
   ghost:
     'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200 cursor-pointer',
   link: 'h-auto p-0 bg-transparent border-0 text-brand-600 hover:text-brand-700 hover:underline dark:text-brand-400 dark:hover:text-brand-300 cursor-pointer font-medium',

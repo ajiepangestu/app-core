@@ -176,7 +176,7 @@ export const Modal: React.FC<ModalProps> = ({
               className={
                 closeButtonVariant === 'default'
                   ? 'absolute top-2.5 right-2.5 z-999 flex h-6 w-6 items-center justify-center rounded-lg bg-gray-100 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white'
-                  : 'absolute top-2.5 right-2.5 z-999 flex h-6 w-6 items-center justify-center rounded-lg bg-red-400 text-white transition-colors hover:bg-red-600'
+                  : 'absolute top-2.5 right-2.5 z-999 flex h-6 w-6 items-center justify-center rounded-lg bg-error-400 text-white transition-colors hover:bg-error-600'
               }
             >
               <CloseIcon />

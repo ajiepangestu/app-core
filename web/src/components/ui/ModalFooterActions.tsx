@@ -67,7 +67,7 @@ export function ModalFooterActions({
         size="xs"
         disabled={submitting || submitDisabled}
         className={`h-7 text-[10px] font-bold ${
-          isDanger ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'
+          isDanger ? 'bg-error-600 hover:bg-error-700 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'
         }`}
       >
         {submitting ? loadingText : submitText}

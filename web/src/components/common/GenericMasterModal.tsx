@@ -61,7 +61,7 @@ export function createGenericMasterModal<FieldDef = unknown>({
   renderFooter,
   compact = false,
   bodyClassName = 'p-4 sm:p-5 flex flex-col gap-3.5',
-  errorClassName = 'rounded-lg bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-950/20 dark:text-red-400',
+  errorClassName = 'rounded-lg bg-error-50 p-2.5 text-xs text-error-600 dark:bg-error-950/20 dark:text-error-400',
   formId = 'generic-master-modal-form',
 }: CreateGenericMasterModalConfig<FieldDef>) {
   return function GenericMasterModal<Item extends MasterItemLike, FormState extends object>({

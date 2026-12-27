@@ -25,7 +25,7 @@ export function ActiveFilterBar({
   resetLabel = 'Reset Semua',
   className = 'flex flex-wrap items-center gap-1.5 py-1 text-xs',
   labelClassName = 'text-[10px] uppercase font-semibold text-gray-400 dark:text-gray-500 mr-0.5 select-none',
-  resetButtonClassName = 'inline-flex items-center min-h-[22px] px-2.5 py-[2px] text-[10px] font-medium rounded-full text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-950/20 ml-1 cursor-pointer transition-colors',
+  resetButtonClassName = 'inline-flex items-center min-h-[22px] px-2.5 py-[2px] text-[10px] font-medium rounded-full text-error-600 dark:text-error-400 border border-error-200 dark:border-error-900/40 hover:bg-error-50 dark:hover:bg-error-950/20 ml-1 cursor-pointer transition-colors',
 }: ActiveFilterBarProps) {
   if (!items || items.length === 0) return null
 

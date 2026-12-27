@@ -14,7 +14,7 @@ export interface AccessDeniedProps {
 function DefaultShieldXIcon() {
   return (
     <svg
-      className="w-12 h-12 text-red-600 dark:text-red-400"
+      className="w-12 h-12 text-error-600 dark:text-error-400"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -39,7 +39,7 @@ export function AccessDenied({
 }: AccessDeniedProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center min-h-[400px] text-center', className)}>
-      <div className="mb-6 p-4 bg-red-100 rounded-2xl dark:bg-red-950/40">
+      <div className="mb-6 p-4 bg-error-100 rounded-2xl dark:bg-error-950/40">
         {icon ?? <DefaultShieldXIcon />}
       </div>
       <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{title}</h2>
