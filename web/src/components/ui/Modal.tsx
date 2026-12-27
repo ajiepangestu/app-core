@@ -130,6 +130,9 @@ export const Modal: React.FC<ModalProps> = ({
       )}
       <div
         ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || undefined}
         className={cn(contentClasses, 'animate-scaleIn', className)}
         style={maxHeight ? { maxHeight } : undefined}
         onClick={(e) => e.stopPropagation()}
