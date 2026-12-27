@@ -4,7 +4,7 @@ All notable changes to `app-core` are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure.
 
-## [0.17.0] - 2026-12-26
+## [0.17.0] - 2026-12-27
 
 ### Added
 
@@ -14,13 +14,17 @@ All notable changes to `app-core` are recorded here. The project follows
 - `go/middleware` & `go/serverbase`: `RequestDeadlineForRoutes()` and `Options.RouteDeadlineOverride` (extending default `/api/assistant` deadline to `80s`), and aligned default `BodyLimit` to `middleware.FiberHardBodyLimit` (`12 MiB`).
 - `web/src/auth/bffRoutes.ts`: `createApiProxyHandlers()`, `createMediaProxyHandler()`, and `createSessionRouteHandlers()`.
 - `web/src/nextConfig.ts`: `createSecurityHeaders()` and `createAppNextConfig()`.
-- `web/src/constants/date.ts`: shared Indonesian month/year constants and helpers (`MONTH_OPTIONS`, `getMonthName`, `getCurrentYear`, `getYearOptions`).
+- `web/src/constants/date.ts` & `web/src/constants/styles.ts`: shared Indonesian month/year constants/helpers (`MONTH_OPTIONS`, `getMonthName`, `getCurrentYear`, `getYearOptions`) and token-based style constants.
+- `web/src/components/` & `web/src/context/` & `web/src/hooks/`: extracted `GenericMasterModal` (`createGenericMasterModal`), `FormFooterContext` (`FormFooterProvider`, `useFormFooter`), `ActiveFilterBar`, `DataTableFooter`, form primitives (`Checkbox`, `CheckboxGroup`, `InputField`, `TextAreaField`, `CurrencyInput`), and `useSlidingIndicator` for smooth sidebar active-indicator transitions; converted shared UI primitives to semantic CSS tokens (`error-*`, `warning-*`, `success-*`).
 - `scripts/`: canonical repository check/scaffold scripts copied from the showroom template.
 - `.github/workflows/ci.yml`: CI workflow for `go/`, `tools/`, and `web/`.
+- Release tags: `v0.17.0` (`web`) and `go/v0.14.0` (`go`).
 
 ### Fixed
 
-- `web/src/auth/proxy.ts`: fixed unreachable `next-action` validation before `405` method rejection, added `publicPrefixes` and opt-in `useNonceCsp`.
+- `web/src/auth/proxy.ts` & `web/src/utils/navigation.ts`: fixed unreachable `next-action` validation before `405` method rejection, added `publicPrefixes` and opt-in `useNonceCsp`, omitted `?redirect=%2F` on unauthenticated `/` redirects, and mapped `'/'` to `fallback` (`defaultAuthenticatedRoute`) in `getSafeInternalRedirect`.
+- `web/src/context/AuthContext.tsx`: deferred cookie/`sessionStorage` hydration to `useEffect` to prevent SSR hydration mismatches.
+- `web/src/components/ui/Modal.tsx`: added `role="dialog"`, `aria-modal="true"`, and `aria-label` for accessibility and testability.
 - `tools/pg-mcp-readonly`: added `PG_DSN` environment variable support.
 - `README.md`: corrected `src/auth/middleware.ts` reference to `src/auth/proxy.ts` (`createAuthProxy`).
 - Removed orphaned `svelte/node_modules/` directory.
