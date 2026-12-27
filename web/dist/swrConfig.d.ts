@@ -40,3 +40,8 @@ export declare const detailConfig: {
     errorRetryCount: number;
     errorRetryInterval: number;
 };
+/**
+ * Custom focus event initializer for SWR that listens to both window `focus`
+ * and `document.visibilitychange` (fixing Android Chrome/PWA revalidation).
+ */
+export declare function createSwrFocusInitializer(debounceMs?: number): (callback: () => void) => () => void;

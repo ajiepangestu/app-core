@@ -14,7 +14,19 @@ import (
 // repositories, and outbound clients. Fiber's native context does not expose a
 // per-request cancellation signal, so application work must use c.Context().
 func RequestDeadline(timeout time.Duration) fiber.Handler {
+	return RequestDeadlineForRoutes(timeout, nil)
+}
+
+// RequestDeadlineForRoutes installs a per-request deadline context, allowing
+// route-specific timeout overrides (for example longer-running assistant routes).
+func RequestDeadlineForRoutes(defaultTimeout time.Duration, routeTimeout func(fiber.Ctx) time.Duration) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		timeout := defaultTimeout
+		if routeTimeout != nil {
+			if override := routeTimeout(c); override > 0 {
+				timeout = override
+			}
+		}
 		ctx, cancel := context.WithTimeout(c.Context(), timeout)
 		defer cancel()
 

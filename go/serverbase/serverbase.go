@@ -33,6 +33,7 @@ type Options struct {
 	WriteTimeout              time.Duration
 	IdleTimeout               time.Duration
 	ApplicationTimeout        time.Duration
+	RouteDeadlineOverride     func(fiber.Ctx) time.Duration
 	TrustedProxies            []string
 	CORSAllowedOrigins        []string
 	CrossOriginResourcePolicy string
@@ -59,7 +60,7 @@ func NewApp(opts Options) *fiber.App {
 
 	bodyLimit := opts.BodyLimit
 	if bodyLimit <= 0 {
-		bodyLimit = 25 * 1024 * 1024
+		bodyLimit = platformmw.FiberHardBodyLimit
 	}
 	readTimeout := opts.ReadTimeout
 	if readTimeout <= 0 {
@@ -116,8 +117,18 @@ func NewApp(opts Options) *fiber.App {
 		CrossOriginOpenerPolicy:   "same-origin",
 		CrossOriginResourcePolicy: corp,
 	}))
+	routeDeadline := opts.RouteDeadlineOverride
+	if routeDeadline == nil {
+		routeDeadline = func(c fiber.Ctx) time.Duration {
+			if c.Path() == "/api/assistant" || strings.HasPrefix(c.Path(), "/api/assistant/") {
+				return 80 * time.Second
+			}
+			return 0
+		}
+	}
+
 	app.Use(platformmw.AccessLog(logger))
-	app.Use(platformmw.RequestDeadline(appTimeout))
+	app.Use(platformmw.RequestDeadlineForRoutes(appTimeout, routeDeadline))
 	app.Use(platformmw.EnforceRequestBodyLimit)
 
 	return app
@@ -222,7 +233,11 @@ func RegisterSwagger(app *fiber.App, appEnv, title string) {
 }
 
 // RegisterDiagnostics attaches GET /system/diagnostics guarded by optional role/auth middlewares.
+// In production, unauthenticated diagnostics (len(middlewares) == 0) are refused and not mounted.
 func RegisterDiagnostics(router fiber.Router, db *gorm.DB, appName, appEnv string, middlewares ...fiber.Handler) {
+	if len(middlewares) == 0 && strings.EqualFold(strings.TrimSpace(appEnv), "production") {
+		return
+	}
 	diagHandler := func(c fiber.Ctx) error {
 		sqlDB, err := db.DB()
 		var dbStats map[string]any

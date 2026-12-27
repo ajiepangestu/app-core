@@ -225,3 +225,24 @@ func TestScopesAndCatalogSnapshot(t *testing.T) {
 		t.Fatalf("unexpected module scopes in snapshot: %+v", snap.Modules)
 	}
 }
+
+func TestRolesWithPermission(t *testing.T) {
+	policy, err := NewPolicy(Config{
+		DefaultFallbackRole: "guest",
+		Roles: map[string]RoleConfig{
+			"admin":   {Permissions: map[string][]string{"assistant": {"view"}}},
+			"manager": {Permissions: map[string][]string{"assistant": {"view"}}},
+			"guest":   {Permissions: map[string][]string{"dashboard": {"view"}}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewPolicy() error = %v", err)
+	}
+	roles := policy.RolesWithPermission("assistant", "view")
+	if len(roles) != 2 {
+		t.Fatalf("expected 2 roles, got %v", roles)
+	}
+	if len((*Policy)(nil).RolesWithPermission("assistant", "view")) != 0 {
+		t.Fatal("expected nil policy to return empty slice")
+	}
+}

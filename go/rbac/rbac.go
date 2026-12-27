@@ -339,3 +339,37 @@ func NormalizeRoleOrDefault(value, defaultValue string, allowed []string, aliase
 	}
 	return NormalizeRole(value, allowed, aliases)
 }
+
+// RolesWithPermission returns all role names in the policy that grant the given module action.
+func (p *Policy) RolesWithPermission(module, action string) []string {
+	if p == nil {
+		return nil
+	}
+	var allowed []string
+	for _, r := range p.CatalogSnapshot().Roles {
+		for _, act := range r.Permissions[module] {
+			if act == action {
+				allowed = append(allowed, r.Name)
+				break
+			}
+		}
+	}
+	return allowed
+}
+
+// RegisterIntrospectionRoutes mounts GET /rbac/access and GET /rbac/matrix on protected.
+func RegisterIntrospectionRoutes(protected fiber.Router, checker SuperuserChecker, userIDFromCtx func(fiber.Ctx) uint, policy *Policy) {
+	protected.Get("/rbac/access", func(c fiber.Ctx) error {
+		canManage := false
+		if checker != nil && userIDFromCtx != nil {
+			canManage = checker.IsSuperuser(c.Context(), userIDFromCtx(c))
+		}
+		return c.JSON(fiber.Map{"can_manage": canManage})
+	})
+	protected.Get("/rbac/matrix", RequireSuperuser(checker), func(c fiber.Ctx) error {
+		if policy == nil {
+			return c.JSON(Snapshot{})
+		}
+		return c.JSON(policy.CatalogSnapshot())
+	})
+}

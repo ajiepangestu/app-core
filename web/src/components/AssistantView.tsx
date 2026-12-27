@@ -1089,7 +1089,7 @@ export function AssistantView({
                         onClick={() => void handleDeleteSession(s.id)}
                         aria-label={labels.confirmDelete}
                         title={labels.deleteTitle}
-                        className="flex h-6 w-6 items-center justify-center rounded text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
+                        className="flex h-6 w-6 items-center justify-center rounded text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-950/50"
                       >
                         <IconCheck />
                       </button>
@@ -1109,7 +1109,7 @@ export function AssistantView({
                       onClick={() => setConfirmDeleteId(s.id)}
                       aria-label={labels.deleteSession}
                       title={labels.deleteSession}
-                      className={`absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 ${
+                      className={`absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition hover:bg-error-50 hover:text-error-600 dark:hover:bg-error-950/40 dark:hover:text-error-400 ${
                         active ? 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100' : 'pointer-events-none opacity-0 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100'
                       }`}
                     >
@@ -1224,13 +1224,13 @@ export function AssistantView({
                   statusLoading || accessLoading
                     ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
                     : enabled
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                      : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
+                      ? 'bg-success-50 text-success-700 dark:bg-success-950/60 dark:text-success-400'
+                      : 'bg-warning-50 text-warning-700 dark:bg-warning-950/60 dark:text-warning-400'
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    statusLoading || accessLoading ? 'bg-gray-400' : enabled ? 'bg-emerald-500' : 'bg-amber-500'
+                    statusLoading || accessLoading ? 'bg-gray-400' : enabled ? 'bg-success-500' : 'bg-warning-500'
                   }`}
                 />
                 {statusLoading || accessLoading ? labels.statusChecking : enabled ? labels.statusActive : labels.statusInactive}
@@ -1239,12 +1239,12 @@ export function AssistantView({
           </div>
 
           {!statusLoading && !accessLoading && !enabled && (
-            <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+            <div className="shrink-0 border-b border-warning-200 bg-warning-50 px-4 py-1.5 text-xs font-medium text-warning-800 dark:border-warning-900/60 dark:bg-warning-950/40 dark:text-warning-300">
               {labels.bannerDisabled}
             </div>
           )}
           {!statusLoading && !accessLoading && enabled && inputDisabled && (
-            <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+            <div className="shrink-0 border-b border-warning-200 bg-warning-50 px-4 py-1.5 text-xs font-medium text-warning-800 dark:border-warning-900/60 dark:bg-warning-950/40 dark:text-warning-300">
               {labels.bannerInputDisabled}
             </div>
           )}
@@ -1306,7 +1306,7 @@ export function AssistantView({
                             msg.role === 'user'
                               ? 'rounded-br-sm bg-brand-500 text-white shadow-xs'
                               : msg.role === 'error'
-                                ? 'rounded-bl-sm border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
+                                ? 'rounded-bl-sm border border-error-200 bg-error-50 text-error-700 dark:border-error-900/60 dark:bg-error-950/40 dark:text-error-300'
                                 : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800 shadow-xs dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100'
                           }`}
                         >
@@ -1317,7 +1317,7 @@ export function AssistantView({
                                 msg.role === 'user'
                                   ? 'text-white/75'
                                   : msg.role === 'error'
-                                    ? 'text-red-500/80 dark:text-red-400/80'
+                                    ? 'text-error-500/80 dark:text-error-400/80'
                                     : 'text-gray-400 dark:text-gray-500'
                               }`}
                             >
@@ -1334,7 +1334,7 @@ export function AssistantView({
                             disabled={!enabled || sending}
                             aria-label={labels.retry}
                             title={labels.retry}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 transition hover:bg-red-50 disabled:opacity-40 dark:border-red-900/60 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950/40"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-error-200 bg-white text-error-600 transition hover:bg-error-50 disabled:opacity-40 dark:border-error-900/60 dark:bg-gray-900 dark:text-error-400 dark:hover:bg-error-950/40"
                           >
                             <IconRetry />
                           </button>
@@ -1350,7 +1350,7 @@ export function AssistantView({
                           type="button"
                           onClick={() => void handleDownloadExcel(msg.id, parsed.excel!)}
                           disabled={downloadingId === msg.id}
-                          className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                          className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-success-200 bg-success-50 px-3 py-1.5 text-xs font-medium text-success-700 transition hover:bg-success-100 disabled:opacity-60 dark:border-success-900/60 dark:bg-success-950/40 dark:text-success-300 dark:hover:bg-success-950/70"
                         >
                           <IconSheet />
                           <span>

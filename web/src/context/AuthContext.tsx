@@ -81,26 +81,6 @@ export function AuthProvider<TUser extends AuthUserShape = AuthUserShape>({
         currentUser: initialUser,
       }
     }
-    if (typeof window !== 'undefined') {
-      try {
-        const cookieVal = readCookie(userInfoCookieName)
-        if (cookieVal) {
-          const user = JSON.parse(cookieVal)
-          if (isValidUser(user)) {
-            return { isAuthenticated: true, isLoading: false, currentUser: user }
-          }
-        }
-        const cached = sessionStorage.getItem(storageKey)
-        if (cached) {
-          const user = JSON.parse(cached)
-          if (isValidUser(user)) {
-            return { isAuthenticated: true, isLoading: false, currentUser: user }
-          }
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
     return {
       isAuthenticated: false,
       isLoading: true,
@@ -187,8 +167,29 @@ export function AuthProvider<TUser extends AuthUserShape = AuthUserShape>({
   }, [clearSession, sessionRequest])
 
   useEffect(() => {
+    if (!initialUser && typeof window !== 'undefined') {
+      try {
+        const cookieVal = readCookie(userInfoCookieName)
+        if (cookieVal) {
+          const user = JSON.parse(cookieVal)
+          if (isValidUser(user)) {
+            setAuthState({ isAuthenticated: true, isLoading: false, currentUser: user })
+          }
+        } else {
+          const cached = sessionStorage.getItem(storageKey)
+          if (cached) {
+            const user = JSON.parse(cached)
+            if (isValidUser(user)) {
+              setAuthState({ isAuthenticated: true, isLoading: false, currentUser: user })
+            }
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     void refreshSession()
-  }, [refreshSession])
+  }, [initialUser, isValidUser, refreshSession, storageKey, userInfoCookieName])
 
   useEffect(() => {
     const onVisibility = () => {

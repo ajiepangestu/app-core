@@ -1,6 +1,6 @@
 {
   "name": "@ajiepangestu/web-core",
-  "version": "0.15.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -17,6 +17,14 @@
     "./swrConfig": {
       "types": "./dist/swrConfig.d.ts",
       "default": "./dist/swrConfig.js"
+    },
+    "./nextConfig": {
+      "types": "./dist/nextConfig.d.ts",
+      "default": "./dist/nextConfig.js"
+    },
+    "./constants/*": {
+      "types": "./dist/constants/*.d.ts",
+      "default": "./dist/constants/*.js"
     },
     "./auth/*": {
       "types": "./dist/auth/*.d.ts",
