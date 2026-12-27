@@ -5,6 +5,7 @@ import TestRenderer from 'react-test-renderer'
 import AccessDenied from '../dist/components/auth/AccessDenied.js'
 import SignOutMessage from '../dist/components/auth/SignOutMessage.js'
 import Form from '../dist/components/form/Form.js'
+import { useSlidingIndicator } from '../dist/hooks/useSlidingIndicator.js'
 import Label from '../dist/components/form/Label.js'
 import Checkbox from '../dist/components/form/Checkbox.js'
 import CheckboxGroup from '../dist/components/form/CheckboxGroup.js'
@@ -134,4 +135,5 @@ test('Form, Label, and TableFilterField render cleanly', () => {
   )
   assert.ok(JSON.stringify(textareaTree).includes('Catatan'))
   assert.equal(typeof Checkbox, 'function')
+  assert.equal(typeof useSlidingIndicator, 'function')
 })
