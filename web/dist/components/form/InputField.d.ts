@@ -22,7 +22,7 @@ export interface InputFieldProps {
     label?: string;
     required?: boolean;
     icon?: React.ReactNode;
-    suffix?: string;
+    suffix?: React.ReactNode;
     showPasswordToggle?: boolean;
     size?: 'xs' | 'sm' | 'md' | 'lg';
     preserveCase?: boolean;
