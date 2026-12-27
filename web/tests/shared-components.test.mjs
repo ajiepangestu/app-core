@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import React from 'react'
+import TestRenderer from 'react-test-renderer'
+import AccessDenied from '../dist/components/auth/AccessDenied.js'
+import SignOutMessage from '../dist/components/auth/SignOutMessage.js'
+import Form from '../dist/components/form/Form.js'
+import Label from '../dist/components/form/Label.js'
+import TableFilterField from '../dist/components/tables/TableFilterField.js'
+
+function renderTree(element) {
+  let renderer
+  TestRenderer.act(() => {
+    renderer = TestRenderer.create(element)
+  })
+  return renderer.toJSON()
+}
+
+test('AccessDenied renders default message and title', () => {
+  const tree = renderTree(React.createElement(AccessDenied))
+  assert.equal(tree.type, 'div')
+  assert.ok(JSON.stringify(tree).includes('Akses Terbatas'))
+})
+
+test('SignOutMessage is exported and renders heading', () => {
+  assert.equal(typeof SignOutMessage, 'function')
+  const tree = renderTree(
+    React.createElement(SignOutMessage, {
+      onLogout: async () => {},
+      onDone: () => {},
+    }),
+  )
+  assert.ok(JSON.stringify(tree).includes('Keluar Sistem...'))
+})
+
+test('Form, Label, and TableFilterField render cleanly', () => {
+  const formTree = renderTree(
+    React.createElement(Form, { onSubmit: () => {}, id: 'test-form' }, React.createElement('span', null, 'Child')),
+  )
+  assert.equal(formTree.type, 'form')
+  assert.equal(formTree.props.id, 'test-form')
+
+  const labelTree = renderTree(React.createElement(Label, { htmlFor: 'field' }, 'Nama'))
+  assert.equal(labelTree.type, 'label')
+  assert.equal(labelTree.props.htmlFor, 'field')
+
+  const filterTree = renderTree(
+    React.createElement(TableFilterField, { label: 'Status' }, React.createElement('input')),
+  )
+  assert.equal(filterTree.type, 'div')
+  assert.equal(filterTree.children[0].children[0], 'Status')
+})
