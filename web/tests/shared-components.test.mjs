@@ -8,6 +8,7 @@ import Form from '../dist/components/form/Form.js'
 import Label from '../dist/components/form/Label.js'
 import TableFilterField from '../dist/components/tables/TableFilterField.js'
 import ChildTableHeader from '../dist/components/tables/ChildTableHeader.js'
+import { createGenericMasterModal } from '../dist/components/common/GenericMasterModal.js'
 import { createSwrFocusInitializer } from '../dist/swrConfig.js'
 
 function renderTree(element) {
@@ -61,4 +62,24 @@ test('Form, Label, and TableFilterField render cleanly', () => {
   )
   assert.equal(childHeaderTree.children[0].type, 'thead')
   assert.equal(typeof createSwrFocusInitializer(), 'function')
+
+  const GenericMasterModal = createGenericMasterModal({
+    extractProblemFieldErrors: () => ({}),
+    extractErrorMessage: () => 'err',
+    reportError: () => {},
+    renderForm: ({ formId, fields }) =>
+      React.createElement('form', { id: formId }, `fields:${fields.length}`),
+  })
+  const modalTree = renderTree(
+    React.createElement(GenericMasterModal, {
+      isOpen: true,
+      onClose: () => {},
+      titleEntity: 'Brand',
+      initialValues: () => ({ name: '' }),
+      fields: ['name'],
+      onSave: async () => {},
+    }),
+  )
+  assert.ok(JSON.stringify(modalTree).includes('Tambah Brand Baru'))
+  assert.ok(JSON.stringify(modalTree).includes('fields:1'))
 })
