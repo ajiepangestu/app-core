@@ -5,7 +5,7 @@ export interface ChildTableColumn {
   key: string
   label: string
   type?: string
-  loadOptions?: (inputValue: string) => Promise<unknown[]>
+  loadOptions?: (...args: any[]) => unknown
   placeholder?: string
 }
 
