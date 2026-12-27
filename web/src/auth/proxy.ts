@@ -91,7 +91,9 @@ export function createAuthProxy(options: AuthProxyOptions = {}) {
       response = NextResponse.next({ request: { headers: requestHeaders } })
     } else if (!accessToken && !refreshToken) {
       const loginUrl = new URL('/signin', request.url)
-      loginUrl.searchParams.set('redirect', pathname)
+      if (pathname !== '/') {
+        loginUrl.searchParams.set('redirect', pathname)
+      }
       response = NextResponse.redirect(loginUrl)
     } else if (pathname === '/') {
       response = NextResponse.redirect(new URL(defaultAuthenticatedRoute, request.url))

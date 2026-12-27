@@ -70,7 +70,9 @@ export function createAuthProxy(options = {}) {
         }
         else if (!accessToken && !refreshToken) {
             const loginUrl = new URL('/signin', request.url);
-            loginUrl.searchParams.set('redirect', pathname);
+            if (pathname !== '/') {
+                loginUrl.searchParams.set('redirect', pathname);
+            }
             response = NextResponse.redirect(loginUrl);
         }
         else if (pathname === '/') {
