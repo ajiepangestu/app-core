@@ -3,7 +3,7 @@ export interface ChildTableColumn {
     key: string;
     label: string;
     type?: string;
-    loadOptions?: (...args: any[]) => unknown;
+    loadOptions?: (inputValue: string, callback?: any) => any;
     placeholder?: string;
 }
 export interface ChildTableHeaderProps {
