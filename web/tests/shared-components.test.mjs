@@ -8,6 +8,9 @@ import Form from '../dist/components/form/Form.js'
 import Label from '../dist/components/form/Label.js'
 import TableFilterField from '../dist/components/tables/TableFilterField.js'
 import ChildTableHeader from '../dist/components/tables/ChildTableHeader.js'
+import ActiveFilterBar from '../dist/components/tables/ActiveFilterBar.js'
+import DataTableFooter from '../dist/components/tables/DataTableFooter.js'
+import { FormFooterProvider } from '../dist/context/FormFooterContext.js'
 import { createGenericMasterModal } from '../dist/components/common/GenericMasterModal.js'
 import { createSwrFocusInitializer } from '../dist/swrConfig.js'
 
@@ -82,4 +85,23 @@ test('Form, Label, and TableFilterField render cleanly', () => {
   )
   assert.ok(JSON.stringify(modalTree).includes('Tambah Brand Baru'))
   assert.ok(JSON.stringify(modalTree).includes('fields:1'))
+
+  const filterBarTree = renderTree(
+    React.createElement(ActiveFilterBar, {
+      items: [{ key: 'status', label: 'Status', value: 'Aktif', onRemove: () => {} }],
+      onResetAll: () => {},
+    }),
+  )
+  assert.ok(JSON.stringify(filterBarTree).includes('Filter Aktif:'))
+  assert.ok(JSON.stringify(filterBarTree).includes('Reset Semua'))
+
+  const footerTree = renderTree(
+    React.createElement(DataTableFooter, { endIndex: 10, totalData: 25 }),
+  )
+  assert.ok(JSON.stringify(footerTree).includes('Menampilkan 10 dari 25 data'))
+
+  const providerTree = renderTree(
+    React.createElement(FormFooterProvider, null, React.createElement('span', null, 'ok')),
+  )
+  assert.equal(providerTree.type, 'span')
 })
