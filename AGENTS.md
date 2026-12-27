@@ -18,6 +18,12 @@
    - **Master Data** (`users`, `customers`, `items`, `suppliers`, `brands`, `branches`, etc.): Use `gorm.DeletedAt` (with partial unique index `WHERE deleted_at IS NULL`) OR `is_active` + `ON DELETE RESTRICT`. Never use raw `*time.Time` for soft-delete.
    - **Core Transactions & Ledgers** (`sales_*`, `purchase_*`, `stock_units`, `stock_entries`, `invoices`, `*_movements`): **Never delete** (neither hard nor soft `deleted_at`) — use `status` (`draft`/`active`/`void`/`cancelled`).
    - **Mapping / Junction / Technical Tables** (`*_aliases`, `*_conversions`, `*_owners`, `auth_refresh_sessions`, `*_outbox`, `sandbox_chat_*`): Always **hard-delete / prune**; never add `deleted_at`.
+7. **Production Dump & Local Restore Sanitization SOP (Anti-Leak)**:
+   - Immediately after restoring a production DB dump into `*_dev` or `*_test`, **sanitize outbound targets** before booting the API or running tests:
+     - `TRUNCATE TABLE push_subscriptions, auth_refresh_sessions;` (removes real user FCM/Apple/Mozilla push endpoints and prod refresh tokens).
+     - Clear or disable any pending outbound queues (`*_outbox`, `sheetsync_outbox`, webhook/notification jobs) so local tests never notify or mutate production users/sheets.
+   - Never copy production `VAPID_*`, `S3_*`, `GOOGLE_SHEETS_*`, or third-party webhook credentials into `.env.development` / `.env.test`.
+   - Before running notification tests locally, always verify `SELECT count(*) FROM push_subscriptions;` is `0`.
 
 ## Verification Before Commit
 
