@@ -7,6 +7,8 @@ import SignOutMessage from '../dist/components/auth/SignOutMessage.js'
 import Form from '../dist/components/form/Form.js'
 import Label from '../dist/components/form/Label.js'
 import TableFilterField from '../dist/components/tables/TableFilterField.js'
+import ChildTableHeader from '../dist/components/tables/ChildTableHeader.js'
+import { createSwrFocusInitializer } from '../dist/swrConfig.js'
 
 function renderTree(element) {
   let renderer
@@ -49,4 +51,14 @@ test('Form, Label, and TableFilterField render cleanly', () => {
   )
   assert.equal(filterTree.type, 'div')
   assert.equal(filterTree.children[0].children[0], 'Status')
+
+  const childHeaderTree = renderTree(
+    React.createElement(
+      'table',
+      null,
+      React.createElement(ChildTableHeader, { columns: [{ key: 'amount', label: 'Jumlah' }] }),
+    ),
+  )
+  assert.equal(childHeaderTree.children[0].type, 'thead')
+  assert.equal(typeof createSwrFocusInitializer(), 'function')
 })
